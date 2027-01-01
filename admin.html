@@ -3224,7 +3224,10 @@ async function jedenPozadavek(url, payload, cerstvyToken) {
     throw chybaSite();
   }
   if (!res.ok) throw chybaSite();
-  return res.json();
+  // Odpoved, ktera neni platny JSON, bereme stejne jako vypadek spojeni:
+  // taky nevime, jestli na druhe strane neco probehlo, nebo ne.
+  try { return await res.json(); }
+  catch(e) { throw chybaSite(); }
 }
 
 const chybaSite = () => Object.assign(new Error('sit'), { kod: 'sit', zprava: '' });
@@ -3440,7 +3443,7 @@ function aktualizujDokonceni() {
 }
 
 function plFotka(n) {
-  return n === 1 ? 'fotku se' : (n >= 2 && n <= 4 ? 'fotky se' : 'fotek se');
+  return n === 1 ? 'fotku' : (n >= 2 && n <= 4 ? 'fotky' : 'fotek');
 }
 
 function nastavStatus(text, trida) {
@@ -3499,19 +3502,38 @@ let schKola   = [];     // [{ kolo, mesic, soubor, zapsano, navrh }]
 let schJmena  = [];     // hraci v celkovem poradi, pro vyber u "Kdo to je?"
 let schSoubor = null;   // ktery navrh je prave na obrazovce
 let schBezi   = false;  // probiha zapis?
-let schDotaz  = null;   // rozdelany dotaz na navrhy, at nebezi dvakrat
+let schDotaz  = null;   // prave bezici dotaz na navrhy, at nebezi dvakrat
+let schPoradi = 0;      // kolikaty dotaz se odeslal
+let schPosledni = 0;    // z ktereho dotazu jsou data v schKola
 
-// Dotaz trva i nekolik sekund, proto se o nej delime: pruh nad seznamem
-// ho spusti na pozadi a otevreni pohledu uz si pocka na tentyz slib.
-function nactiNavrhy(znovu) {
-  if (!schDotaz || znovu) {
-    schDotaz = volejSkript(SCHVALENI_URL, { action: 'navrhy' }).then(odp => {
-      schKola  = Array.isArray(odp.kola)  ? odp.kola  : [];
-      schJmena = Array.isArray(odp.jmena) ? odp.jmena : [];
+// Vzdy se ptame znovu: server mohl mezitim pripravit novy navrh a
+// otevrena stranka by o nem jinak nevedela. Sdilime jen dotaz, ktery
+// prave bezi, at se neposila dvakrat zaroven.
+//
+// Poradove cislo hlida, aby opozdena starsi odpoved neprepsala novejsi
+// data — odpovedi nemusi dorazit v tom poradi, v jakem se posilaly.
+function nactiNavrhy() {
+  if (schDotaz) return schDotaz;
+  const cislo = ++schPoradi;
+  schDotaz = volejSkript(SCHVALENI_URL, { action: 'navrhy' })
+    .then(odp => {
+      if (cislo >= schPosledni) {
+        schPosledni = cislo;
+        schKola  = Array.isArray(odp.kola)  ? odp.kola  : [];
+        schJmena = Array.isArray(odp.jmena) ? odp.jmena : [];
+      }
       return odp;
-    }).catch(e => { schDotaz = null; throw e; });   // chyba se smi zkusit znovu
-  }
+    })
+    .finally(() => { schDotaz = null; });
   return schDotaz;
+}
+
+// Po zapisu nestaci se pripojit k dotazu, ktery uz bezel pred nim —
+// vratil by stav z doby pred zapisem. Pockame, az dobehne, a zeptame
+// se znovu.
+async function nactiNavrhyCerstve() {
+  if (schDotaz) { try { await schDotaz; } catch(e) { /* na vysledku nezalezi */ } }
+  return nactiNavrhy();
 }
 
 // Pruh nad seznamem turnaju. Bezi na pozadi: seznam na nej neceka a kdyz
@@ -3833,11 +3855,23 @@ async function schvalitKolo() {
       // Spojeni vypadlo az po odeslani, takze zapis mohl probehnout.
       // Opakovat ho nesmime — radsi se zeptame, jak to dopadlo.
       nastavSchStatus('Spojení vypadlo. Zjišťuji, jestli se kolo přesto zapsalo…');
-      const stav = await obnovPoZapisu();
-      nastavSchStatus(stav && stav.zapsano
-        ? '✓ Kolo je zapsané — zápis prošel ještě před výpadkem.'
-        : 'Kolo zapsané není. Zkontroluj návrh a zkus to znovu.',
-        stav && stav.zapsano ? 'ok' : 'err');
+      const v = await obnovPoZapisu();
+      if (!v.overeno) {
+        nastavSchStatus('Spojení vypadlo a stav se nepodařilo ověřit. Obnov prosím'
+          + ' stránku a zkontroluj, jestli je kolo zapsané.', 'err');
+      } else if (prepsat) {
+        // U prepisovani uz priznak zapsano platil predtim, takze
+        // o vysledku nerika vubec nic. Vic se odsud zjistit neda.
+        nastavSchStatus('Spojení vypadlo. Jestli se přepsání povedlo, se odsud'
+          + ' poznat nedá — zkontroluj prosím tabulku.', 'err');
+      } else if (!v.kolo) {
+        nastavSchStatus('Spojení vypadlo a tohle kolo už v návrzích není —'
+          + ' zkontroluj prosím tabulku.', 'err');
+      } else if (v.kolo.zapsano) {
+        nastavSchStatus('✓ Kolo je zapsané — zápis prošel ještě před výpadkem.', 'ok');
+      } else {
+        nastavSchStatus('Kolo zapsané není. Zkontroluj návrh a zkus to znovu.', 'err');
+      }
     } else if (e.kod === 'novy-navrh' || e.kod === 'uz-zapsano') {
       // Navrh se mezitim zmenil. Nacteme ho znovu a necháme spravce
       // rozhodnout podle toho, co opravdu plati — nic neposilame sami.
@@ -3850,23 +3884,29 @@ async function schvalitKolo() {
   aktualizujSchvaleni();
 }
 
-// Znovu nacte navrhy a vrati to kolo, ktere bylo na obrazovce (uz
-// s aktualnim priznakem zapsano), nebo null kdyz uz neexistuje.
+// Znovu nacte navrhy a vykresli je. Vraci, jestli se to povedlo, a kolo,
+// ktere bylo na obrazovce (uz s aktualnim priznakem zapsano).
+//
+// Rozlisit "nepodarilo se zjistit" od "neni zapsane" je dulezite: po
+// vypadku spojeni na tom stoji, co se smi rict spravci.
 // Status hlasku nastavuje volajici az potom, protoze vykresleni ji maze.
 async function obnovPoZapisu() {
   const puvodni = schSoubor;
-  try { await nactiNavrhy(true); }
-  catch(e) { console.warn('Návrhy se nepodařilo obnovit:', e); return null; }
+  try { await nactiNavrhyCerstve(); }
+  catch(e) {
+    console.warn('Návrhy se nepodařilo obnovit:', e);
+    return { overeno: false, kolo: null };
+  }
   if (!schKola.length) {
     ukazPrazdno('Návrh už není k dispozici — nejspíš byl zpracovaný.');
-    return null;
+    return { overeno: true, kolo: null };
   }
   naplnVyber();
   // Zustaneme u kola, ktere spravce resil; kdyz uz neexistuje, padame
   // na vychozi vyber.
   const porad = schKola.find(x => String(x.soubor) === String(puvodni));
   vyberKolo((porad || schKola.find(k => !k.zapsano) || schKola[0]).soubor);
-  return porad || null;
+  return { overeno: true, kolo: porad || null };
 }
 
 // ── Napojení ovládání ─────────────────────────────────────────
