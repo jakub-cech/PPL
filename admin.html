@@ -594,6 +594,24 @@
     .sch-box.warn .sch-box-head { color: var(--gold); }
     .sch-box.note { background: var(--bg-2); border: 1px solid var(--border); color: var(--text-2); }
     .sch-box.note .sch-box-head { color: var(--text-3); }
+    /* Ceka oprava: jina barva nez chyba — neni to problem, jen stav. */
+    .sch-box.wait { background: var(--bg-3); border: 1px solid var(--gold-dim); color: var(--text-2); }
+    .sch-box.wait .sch-box-head { color: var(--gold-light); }
+    .sch-box.chg  { background: rgba(39,174,96,0.10); border: 1px solid var(--green); color: var(--text-1); }
+    .sch-box.chg  .sch-box-head { color: var(--green); }
+    .sch-wait-text {
+      margin: 10px 0 4px; padding: 10px 12px; background: var(--bg-0);
+      border-radius: var(--radius-sm); color: var(--text-1); white-space: pre-wrap;
+    }
+    .sch-wait-when { font-size: 0.78rem; color: var(--text-3); margin-bottom: 12px; }
+
+    #sch-fix-text {
+      width: 100%; background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1); padding: 12px 14px;
+      font-family: inherit; font-size: 0.92rem; resize: vertical;
+    }
+    #sch-fix-text:focus { outline: none; border-color: var(--gold-dim); }
+    .sch-fix-act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
 
     /* Tabulky se na uzkem displeji posouvaji do stran misto orezani. */
     .sch-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -1105,6 +1123,9 @@
             <span class="status-badge published" id="sch-written" hidden>Zapsáno</span>
           </div>
 
+          <div class="sch-box wait" id="sch-waiting" hidden></div>
+          <div class="sch-box chg"  id="sch-changes" hidden></div>
+          <div class="sch-box note" id="sch-feedback" hidden></div>
           <div class="sch-box err"  id="sch-errs"  hidden></div>
           <div class="sch-box warn" id="sch-warns" hidden></div>
           <div class="sch-box note" id="sch-note"  hidden></div>
@@ -1136,6 +1157,24 @@
             </div>
             <div class="r-hint">Nikam se nezveřejní sám — zkopíruj si ho do blogu, až budeš chtít.</div>
             <textarea id="sch-article" rows="10" readonly></textarea>
+          </div>
+
+          <!-- Navrh cte server z fotek a muze se splest. Misto toho, aby
+               spravce opravoval tabulku rucne, napise co nesedi a server
+               pripravi opraveny navrh. -->
+          <div class="r-block" id="sch-fix-block" hidden>
+            <div class="r-block-head">Něco nesedí?</div>
+            <div class="r-hint" id="sch-no-fix" hidden>
+              Tenhle návrh už opravit nejde, uprav výsledky přímo v tabulce.
+            </div>
+            <div id="sch-fix-form">
+              <textarea id="sch-fix-text" rows="3" maxlength="1000"
+                        placeholder="Napiš, co je špatně. Třeba: Ve 2. kole vyhrál Adam 2:1. Randy hrál Affinity."></textarea>
+              <div class="sch-fix-act">
+                <button class="btn-sm" type="button" id="sch-fix-btn" disabled>Poslat k opravě</button>
+                <span class="save-status" id="sch-fix-status"></span>
+              </div>
+            </div>
           </div>
 
           <div class="r-done">
@@ -3258,7 +3297,11 @@ async function volejSkript(url, payload) {
   return odp;
 }
 
-function popisChyby(e) {
+// navic dovoluje prepsat hlasku u kodu, ktery u jine akce znamena neco
+// jineho — treba bez-opravneni u pripominky mluvi o jinem opravneni.
+function popisChyby(e, navic) {
+  const kod = e && (e.kod || e.message);
+  if (navic && navic[kod]) return navic[kod];
   return {
     'neprihlaseny':     'Přihlášení vypršelo — přihlas se prosím znovu.',
     'bez-opravneni':    'Tenhle účet nemá právo nahrávat výsledky.',
@@ -3271,9 +3314,11 @@ function popisChyby(e) {
     'zadne-fotky':      'Nejdřív nahraj aspoň jednu fotku.',
     'neplatne-balicky': 'Balíčky se nepodařilo uložit — zkontroluj řádky.',
     'neplatny-text':    'Poznámka je moc dlouhá.',
+    'moc-pripominek':   'U tohohle kola je už 30 připomínek, víc jich poslat nejde.',
+    'neznama-akce':      'Skript tuhle akci zatím neumí — nejspíš není aktualizovaný.',
     'zkus-znovu':       'Nepovedlo se to napoprvé ani napodruhé — zkus to prosím za chvíli.',
     'sit':              'Nepovedlo se spojení — zkontroluj připojení a zkus to znovu.'
-  }[e && (e.kod || e.message)] || 'Nepovedlo se — zkus to prosím znovu.';
+  }[kod] || 'Nepovedlo se — zkus to prosím znovu.';
 }
 
 // ── Balíčky a poznámka ────────────────────────────────────────
@@ -3500,6 +3545,7 @@ document.getElementById('r-note').addEventListener('input', ulozKoncept);
 
 let schKola   = [];     // [{ kolo, mesic, soubor, zapsano, navrh }]
 let schJmena  = [];     // hraci v celkovem poradi, pro vyber u "Kdo to je?"
+let schSezona = null;   // id sezony, posila se s pripominkou
 let schSoubor = null;   // ktery navrh je prave na obrazovce
 let schBezi   = false;  // probiha zapis?
 let schDotaz  = null;   // prave bezici dotaz na navrhy, at nebezi dvakrat
@@ -3521,6 +3567,7 @@ function nactiNavrhy() {
         schPosledni = cislo;
         schKola  = Array.isArray(odp.kola)  ? odp.kola  : [];
         schJmena = Array.isArray(odp.jmena) ? odp.jmena : [];
+        schSezona = odp.sezona ?? null;
       }
       return odp;
     })
@@ -3552,8 +3599,10 @@ async function zkontrolujNavrhy() {
   if (!ceka.length) { bar.hidden = true; return; }
   const k = ceka[0];
   document.getElementById('sch-bar-title').textContent = popisKola(k);
-  document.getElementById('sch-bar-sub').textContent = ceka.length > 1
-    ? `Čeká ${ceka.length} kol` : 'Zkontroluj a zapiš do tabulek';
+  document.getElementById('sch-bar-sub').textContent =
+      k.ceka_oprava ? 'Oprava se připravuje'
+    : ceka.length > 1 ? `Čeká ${ceka.length} kol`
+    : 'Zkontroluj a zapiš do tabulek';
   bar.hidden = false;
 }
 
@@ -3727,10 +3776,162 @@ function vykresliNavrh() {
 
   vykresliHrace(n.hraci);
 
+  vykresliCekaOprava(k);
+  vypisSeznam('sch-changes',  'Změnilo se',            n.zmeny);
+  vypisSeznam('sch-feedback', 'Zapracované připomínky', n.pripominky);
+  vykresliOpravu(k);
+
   document.getElementById('sch-article').value = String(n.clanek || '');
   document.getElementById('sch-copy-done').textContent = '';
 
   nastavSchStatus('');
+  aktualizujSchvaleni();
+}
+
+// ── Oprava návrhu ─────────────────────────────────────────────
+// Navrh cte server z fotek a muze se splest. Spravce napise, co nesedi,
+// a server pripravi opraveny navrh — rucni prepisovani tabulky odpada.
+
+const OPRAVA_MAX = 1000;
+let schOpravaBezi = false;
+
+// U techto kodu znamena tataz chyba neco jineho nez pri nahravani fotek.
+const CHYBY_OPRAVY = {
+  'bez-opravneni': 'Připomínky smí posílat jen správce.',
+  'neplatny-text': `Připomínka musí mít 1 až ${OPRAVA_MAX} znaků.`
+};
+
+function klicOpravy(soubor) { return 'ppl-oprava-' + soubor; }
+
+function ulozOpravu() {
+  const k = aktualniKolo();
+  if (!k) return;
+  try { localStorage.setItem(klicOpravy(k.soubor), document.getElementById('sch-fix-text').value); }
+  catch(e) { /* plne nebo vypnute uloziste: koncept proste nebude */ }
+}
+
+function nactiOpravu(soubor) {
+  try { return localStorage.getItem(klicOpravy(soubor)) || ''; }
+  catch(e) { return ''; }
+}
+
+function zapomenOpravu(soubor) {
+  try { localStorage.removeItem(klicOpravy(soubor)); } catch(e) {}
+}
+
+// Blok se ukazuje jen podle priznaku lze_opravit. Kdyz pole v odpovedi
+// vubec neni (starsi skript), neukazujeme nic — slibovali bychom neco,
+// co server neumi.
+function vykresliOpravu(k) {
+  const blok = document.getElementById('sch-fix-block');
+  if (!('lze_opravit' in k)) { blok.hidden = true; return; }
+  blok.hidden = false;
+  const lze = k.lze_opravit === true;
+  document.getElementById('sch-no-fix').hidden   = lze;
+  document.getElementById('sch-fix-form').hidden = !lze;
+  if (lze) document.getElementById('sch-fix-text').value = nactiOpravu(k.soubor);
+  nastavFixStatus('');
+}
+
+function vykresliCekaOprava(k) {
+  const box = document.getElementById('sch-waiting');
+  box.innerHTML = '';
+  const c = k.ceka_oprava;
+  if (!c) { box.hidden = true; return; }
+
+  const kdy = Date.parse(c.odeslano);
+  // Obvykle to trva par minut. Po hodine uz je na miste rict, ze se
+  // nejspis neco nepovedlo, at spravce necekame donekonecna.
+  const dlouho = Number.isFinite(kdy) && Date.now() - kdy > 3600000;
+
+  const h = document.createElement('div');
+  h.className = 'sch-box-head';
+  h.textContent = dlouho ? 'Oprava trvá nezvykle dlouho' : 'Oprava se připravuje';
+  const p = document.createElement('div');
+  p.textContent = dlouho
+    ? 'Připomínka čeká na zpracování přes hodinu. Obvykle je hotovo za pár minut,'
+      + ' takže se nejspíš něco nepovedlo.'
+    : 'Až bude hotová, přijde oznámení. Obvykle to trvá pár minut.';
+  const t = document.createElement('div');
+  t.className = 'sch-wait-text';
+  t.textContent = c.text || '';
+  const kdyEl = document.createElement('div');
+  kdyEl.className = 'sch-wait-when';
+  kdyEl.textContent = 'Odesláno ' + formatCas(c.odeslano);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn-sm';
+  btn.textContent = 'Zkontrolovat znovu';
+  btn.addEventListener('click', zkontrolujZnovu);
+
+  box.append(h, p, t, kdyEl, btn);
+  box.hidden = false;
+}
+
+function formatCas(iso) {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms)
+    ? new Date(ms).toLocaleString('cs-CZ', { day:'numeric', month:'numeric', year:'numeric',
+                                             hour:'numeric', minute:'2-digit' })
+    : String(iso || '');
+}
+
+// Samo se nedotazujeme — na opravu upozorni oznameni. Tohle je pro
+// pripad, ze uz je spravce u stranky a nechce cekat.
+async function zkontrolujZnovu() {
+  nastavSchStatus('Načítám…');
+  const v = await obnovPoZapisu();
+  nastavSchStatus(v.overeno ? '' : 'Načtení se nepovedlo — zkus to prosím znovu.',
+                  v.overeno ? '' : 'err');
+}
+
+function nastavFixStatus(text, trida) {
+  const el = document.getElementById('sch-fix-status');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'save-status' + (trida ? ' ' + trida : '');
+}
+
+async function poslatOpravu() {
+  const k = aktualniKolo();
+  const ta = document.getElementById('sch-fix-text');
+  const text = ta.value.trim();
+  if (!k || !text || schBezi || schOpravaBezi) return;
+
+  schOpravaBezi = true;
+  aktualizujSchvaleni();
+  nastavFixStatus('Odesílám…');
+  try {
+    // Pripominky bere prijmovy skript, ne schvalovaci.
+    await volejSkript(PRIJEM_URL, {
+      action: 'oprava', seasonId: schSezona, round: k.kolo, text
+    });
+    zapomenOpravu(k.soubor);
+    ta.value = '';
+    schOpravaBezi = false;
+    await obnovPoZapisu();
+    nastavFixStatus('✓ Odesláno. Až bude oprava hotová, přijde oznámení.', 'ok');
+  } catch(e) {
+    schOpravaBezi = false;
+    if (e.kod === 'sit') {
+      // Pripominka se mohla ulozit. Neposilame ji znovu, text nechavame
+      // v poli a podle ceka_oprava zjistime, jestli dorazila.
+      nastavFixStatus('Spojení vypadlo. Zjišťuji, jestli připomínka dorazila…');
+      const v = await obnovPoZapisu();
+      const ted = aktualniKolo();
+      if (!v.overeno) {
+        nastavFixStatus('Spojení vypadlo a stav se nepodařilo ověřit. Obnov prosím stránku.', 'err');
+      } else if (ted && ted.ceka_oprava) {
+        zapomenOpravu(ted.soubor);
+        document.getElementById('sch-fix-text').value = '';
+        nastavFixStatus('✓ Připomínka dorazila, oprava se připravuje.', 'ok');
+      } else {
+        nastavFixStatus('Připomínka nedorazila — text zůstal v poli, zkus to prosím znovu.', 'err');
+      }
+    } else {
+      nastavFixStatus(popisChyby(e, CHYBY_OPRAVY), 'err');
+    }
+  }
   aktualizujSchvaleni();
 }
 
@@ -3814,9 +4015,16 @@ function aktualizujSchvaleni() {
   btn.classList.toggle('btn-sm', !!k.zapsano);
   btn.classList.toggle('btn-save', !k.zapsano);
 
-  btn.disabled = schBezi || chyby > 0 || poradi === 0 || nevybrano > 0;
+  btn.disabled = schBezi || schOpravaBezi || chyby > 0 || poradi === 0 || nevybrano > 0;
+
+  // Poslat k oprave jde i u navrhu, ktery kvuli chybam zapsat nejde —
+  // prave tam je to nejuzitecnejsi.
+  const fix = document.getElementById('sch-fix-btn');
+  if (fix) fix.disabled = schBezi || schOpravaBezi
+                          || !document.getElementById('sch-fix-text').value.trim();
 
   if (schBezi)          proc.textContent = 'Zapisuji do tabulek…';
+  else if (schOpravaBezi) proc.textContent = 'Odesílám připomínku…';
   else if (chyby)       proc.textContent = 'Nejdřív je potřeba vyřešit chyby v návrhu.';
   else if (!poradi)     proc.textContent = 'Návrh neobsahuje pořadí, zapsat ho nejde.';
   else if (nevybrano)   proc.textContent =
@@ -3836,7 +4044,12 @@ async function schvalitKolo() {
     ? `${popisKola(k)} už je zapsané. Přepsáním nahradíš výsledky, které v tabulkách`
       + ` už jsou, a změna se hned ukáže na webu. Opravdu přepsat?`
     : `Zapsat ${popisKola(k)} do tabulek? Výsledky se hned ukážou na webu.`;
-  if (!confirm(otazka)) return;
+  // Odeslana oprava v tomhle navrhu jeste neni — at se spravce nediví,
+  // ze zapsal podobu, kterou prave reklamoval.
+  const varovani = k.ceka_oprava
+    ? 'Pozor: odeslaná oprava v tomhle návrhu ještě není, zapsala by se podoba před ní.\n\n'
+    : '';
+  if (!confirm(varovani + otazka)) return;
 
   schBezi = true;
   aktualizujSchvaleni();
@@ -3892,6 +4105,7 @@ async function schvalitKolo() {
 // Status hlasku nastavuje volajici az potom, protoze vykresleni ji maze.
 async function obnovPoZapisu() {
   const puvodni = schSoubor;
+  const puvodniKolo = aktualniKolo() ? aktualniKolo().kolo : null;
   try { await nactiNavrhyCerstve(); }
   catch(e) {
     console.warn('Návrhy se nepodařilo obnovit:', e);
@@ -3904,7 +4118,9 @@ async function obnovPoZapisu() {
   naplnVyber();
   // Zustaneme u kola, ktere spravce resil; kdyz uz neexistuje, padame
   // na vychozi vyber.
-  const porad = schKola.find(x => String(x.soubor) === String(puvodni));
+  // Opraveny navrh ma novy soubor, takze padame na cislo kola.
+  const porad = schKola.find(x => String(x.soubor) === String(puvodni))
+             || (puvodniKolo !== null && schKola.find(x => x.kolo === puvodniKolo));
   vyberKolo((porad || schKola.find(k => !k.zapsano) || schKola[0]).soubor);
   return { overeno: true, kolo: porad || null };
 }
@@ -3916,6 +4132,11 @@ document.getElementById('sch-select').addEventListener('change', e => {
   vykresliNavrh();
 });
 document.getElementById('sch-btn').addEventListener('click', schvalitKolo);
+document.getElementById('sch-fix-btn').addEventListener('click', poslatOpravu);
+document.getElementById('sch-fix-text').addEventListener('input', () => {
+  ulozOpravu();
+  aktualizujSchvaleni();
+});
 document.getElementById('sch-bar-btn').addEventListener('click', otevriSchvaleni);
 document.getElementById('sch-open').addEventListener('click', otevriSchvaleni);
 document.getElementById('sch-copy').addEventListener('click', async () => {
