@@ -5,7 +5,7 @@
   <!-- Content-Security-Policy: omezuje, odkud smi stranka nacitat kod a kam
        smi posilat data. frame-ancestors tu chybi zamerne — v <meta> ho
        prohlizec ignoruje a GitHub Pages vlastni hlavicky nastavit neumi. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com; form-action 'none'; base-uri 'self'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'self'; object-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -45,6 +45,9 @@
     .login-wrap {
       min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
     }
+    /* Bez tohohle by "display: flex" vyhralo nad atributem hidden a
+       rozcestnik role by problikl pri kazdem nacteni stranky. */
+    .login-wrap[hidden] { display: none; }
     .login-card {
       background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-md);
       padding: 48px 40px; width: 100%; max-width: 380px;
@@ -501,11 +504,81 @@
     .posts-empty { color: var(--text-3); font-size: 0.9rem; text-align: center; padding: 40px; }
     .posts-loading { color: var(--text-3); font-size: 0.9rem; text-align: center; padding: 40px; }
 
+    /* ── Výsledky kola ── */
+    /* Organizator vidi jen nahravani vysledku; vse ostatni je schovane.
+       Je to pohodli, ne ochrana — tu delaji pravidla Firestore. */
+    body.role-organizer .only-admin { display: none !important; }
+
+    /* Posledni zacate kolo nad seznamem, at ho nemusi hledat v archivu. */
+    .r-last {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      background: var(--bg-2); border: 1px solid var(--gold-dim);
+      border-radius: var(--radius-md); padding: 18px 20px; margin-bottom: 20px;
+    }
+    .r-last-info { flex: 1; min-width: 180px; }
+    .r-last-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-dim); }
+    .r-last-title { font-family: 'Cinzel', serif; font-size: 1.05rem; color: var(--text-1); margin-top: 4px; }
+    .r-last-date { font-size: 0.8rem; color: var(--text-3); margin-top: 2px; }
+
+    .r-sub { font-size: 0.85rem; color: var(--text-3); margin: -10px 0 22px; }
+    .r-block { margin-bottom: 26px; }
+    .r-block-head {
+      font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--text-3); margin-bottom: 10px; display: flex; gap: 10px; align-items: baseline;
+    }
+    .r-block-count { letter-spacing: 0; text-transform: none; font-weight: 400; }
+    #r-note {
+      width: 100%; background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1); padding: 12px 14px;
+      font-family: inherit; font-size: 0.92rem; resize: vertical;
+    }
+    #r-note:focus { outline: none; border-color: var(--gold-dim); }
+
+    .r-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+    .r-photo {
+      background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); overflow: hidden; display: flex; flex-direction: column;
+    }
+    .r-photo.err { border-color: var(--red); }
+    .r-photo.ok  { border-color: var(--green); }
+    .r-photo-img { aspect-ratio: 4 / 3; background: var(--bg-3); }
+    .r-photo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .r-photo-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 0.76rem; }
+    .r-photo-state { flex: 1; min-width: 0; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
+    .r-photo-state.ok  { color: var(--green); }
+    .r-photo-state.err { color: var(--red); }
+    .r-photo-foot button {
+      background: none; border: none; color: var(--text-3); cursor: pointer;
+      font-size: 0.76rem; padding: 0; flex-shrink: 0;
+    }
+    .r-photo-foot button:hover { color: var(--gold); }
+    .r-photo-foot button.danger:hover { color: var(--red); }
+
+    .r-deck-row { display: flex; gap: 10px; margin-bottom: 8px; align-items: center; }
+    .r-deck-row input {
+      flex: 1; min-width: 0; background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1); padding: 9px 12px; font-size: 0.9rem;
+    }
+    .r-deck-row input:focus { outline: none; border-color: var(--gold-dim); }
+    .r-deck-del {
+      background: none; border: none; color: var(--text-3); cursor: pointer;
+      font-size: 1.1rem; line-height: 1; padding: 4px 6px; flex-shrink: 0;
+    }
+    .r-deck-del:hover { color: var(--red); }
+
+    .r-done { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+              border-top: 1px solid var(--border); padding-top: 20px; }
+    .r-done .btn-save:disabled { opacity: 0.4; cursor: default; }
+
     @media (max-width: 600px) {
       .admin-body { padding: 24px 16px; }
       .login-card { padding: 32px 24px; }
       .editor-actions { flex-direction: column; align-items: flex-start; }
       .publish-toggle { margin-left: 0; }
+      /* V herne se nahrava z mobilu — radky s balicky pod sebe. */
+      .r-deck-row { flex-wrap: wrap; }
+      .r-deck-row input { flex-basis: 100%; }
+      .r-photos { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
     }
 
     /* ── Náhled příspěvku (stejný vzhled jako na webu) ── */
@@ -638,6 +711,17 @@
   </div>
 </div>
 
+<!-- Mezikrok mezi prihlasenim a administraci: nez se zjisti role uctu,
+     a kdyz zadnou nema nebo se ji nepodari overit. -->
+<div class="login-wrap" id="role-gate" hidden>
+  <div class="login-card">
+    <div class="login-logo">PPL · Admin</div>
+    <div class="login-title" id="role-gate-text">Ověřuji oprávnění…</div>
+    <button class="btn-primary" id="role-gate-retry" hidden onclick="znovuZjistiRoli()">Zkusit znovu</button>
+    <button class="btn-primary" id="role-gate-logout" hidden onclick="doLogout()">Odhlásit se</button>
+  </div>
+</div>
+
 <!-- ── Admin panel ── -->
 <div id="admin">
   <nav class="admin-nav">
@@ -652,10 +736,10 @@
 
   <div class="admin-body">
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('blog', this)">📝 Blog</button>
-      <button class="tab-btn"       onclick="switchTab('tournaments', this)">🗓️ Turnaje</button>
-      <button class="tab-btn"       onclick="switchTab('seasons', this)">🏆 Sezóny</button>
-      <button class="tab-btn"       onclick="switchTab('links', this)">🔗 Odkazy</button>
+      <button class="tab-btn active" data-tab="blog"        onclick="switchTab('blog', this)">📝 Blog</button>
+      <button class="tab-btn"       data-tab="tournaments" onclick="switchTab('tournaments', this)">🗓️ Turnaje</button>
+      <button class="tab-btn"       data-tab="seasons"     onclick="switchTab('seasons', this)">🏆 Sezóny</button>
+      <button class="tab-btn"       data-tab="links"       onclick="switchTab('links', this)">🔗 Odkazy</button>
     </div>
 
     <!-- Blog tab -->
@@ -820,9 +904,12 @@
 
       <!-- Pohled 1: seznam -->
       <div id="t-view-list">
+        <!-- Posledni uz zacate kolo. Organizator v herne ho tak nemusi
+             hledat ve sbalenem archivu probehlych turnaju. -->
+        <div class="r-last" id="r-last" hidden></div>
         <div class="panel-title panel-title-row">
           Vypsané turnaje
-          <button class="btn-save" onclick="newTournament()">+ Nový turnaj</button>
+          <button class="btn-save only-admin" onclick="newTournament()">+ Nový turnaj</button>
         </div>
         <div class="posts-list" id="t-list">
           <div class="posts-loading">Načítám…</div>
@@ -884,6 +971,44 @@
             <span class="reg-panel-count" id="t-reg-count"></span>
           </div>
           <div id="t-reg-list"></div>
+        </div>
+      </div>
+
+      <!-- Pohled 3: vysledky kola. Fotky obrazovky s vysledky jdou na
+           Disk majitele ligy, ne do Firestore — cte je navazujici proces,
+           ktery z nich vytahne vysledky a zapise je do tabulek. -->
+      <div id="t-view-results" hidden>
+        <button class="btn-back" type="button" onclick="odejitZVysledku()">← Zpět na seznam turnajů</button>
+        <div class="panel-title" id="r-panel-title">Výsledky</div>
+        <div class="r-sub" id="r-sub"></div>
+
+        <div id="r-body">
+          <div class="r-block">
+            <div class="r-block-head">
+              Fotky obrazovky s výsledky
+              <span class="r-block-count" id="r-photo-count"></span>
+            </div>
+            <input type="file" id="r-input" accept="image/*" multiple hidden />
+            <button class="btn-save" type="button" id="r-pick">Přidat fotky</button>
+            <div class="r-photos" id="r-photos"></div>
+          </div>
+
+          <div class="r-block">
+            <div class="r-block-head">Balíčky</div>
+            <div class="r-decks" id="r-decks"></div>
+            <button class="btn-sm" type="button" id="r-add-deck">+ Přidat řádek</button>
+          </div>
+
+          <div class="r-block">
+            <div class="r-block-head">Poznámka</div>
+            <textarea id="r-note" rows="3" maxlength="1000"
+                      placeholder="Hrál někdo pod cizím účtem? Chybí někdo na fotce?"></textarea>
+          </div>
+
+          <div class="r-done">
+            <button class="btn-save" type="button" id="r-done-btn" disabled>Kolo je hotové</button>
+            <span class="save-status" id="r-status"></span>
+          </div>
         </div>
       </div>
     </div>
@@ -1182,18 +1307,86 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db   = firebase.firestore();
 
-// ── Auth ──────────────────────────────────────────────────────
+// ── Auth a role ───────────────────────────────────────────────
+// Administrace se zobrazi az po zjisteni role. Do te doby bezel panel
+// komukoli prihlasenemu — coz stacilo, dokud byli adminy jen majitele,
+// ale organizator uz smi videt jen nahravani vysledku kol.
+//
+// Role: dokument admins/{uid} = spravce, organizers/{uid} = organizator.
+// Schovavani v rozhrani je jen pohodli; skutecnou hranici delaji
+// pravidla Firestore a overeni v Apps Scriptu.
+let userRole = null;            // 'admin' | 'organizer' | null
+let cekajiciUzivatel = null;    // kvuli tlacitku "Zkusit znovu"
+
 auth.onAuthStateChanged(user => {
-  if (user) {
-    document.getElementById('login-wrap').style.display = 'none';
-    document.getElementById('admin').style.display = 'block';
-    document.getElementById('admin-user-name').textContent = authorLabel(user);
-    loadSections().then(loadAllPosts);
-  } else {
+  cekajiciUzivatel = user;
+  if (!user) {
+    userRole = null;
+    document.body.classList.remove('role-organizer');
     document.getElementById('login-wrap').style.display = '';
     document.getElementById('admin').style.display = 'none';
+    document.getElementById('role-gate').hidden = true;
+    return;
   }
+  document.getElementById('login-wrap').style.display = 'none';
+  zjistiRoliAZobraz(user);
 });
+
+async function zjistiRoliAZobraz(user) {
+  document.getElementById('admin').style.display = 'none';
+  ukazRozcestnik('Ověřuji oprávnění…');
+  let role;
+  try {
+    role = await roleUzivatele(user.uid);
+  } catch(e) {
+    // Vypadek spojeni neni duvod uzivatele odhlasit — nabidneme opakovani.
+    console.warn('Oprávnění se nepodařilo ověřit:', e);
+    ukazRozcestnik('Oprávnění se nepodařilo ověřit. Zkontroluj připojení.', 'retry');
+    return;
+  }
+  if (!role) { ukazRozcestnik('Tento účet nemá oprávnění.', 'logout'); return; }
+
+  userRole = role;
+  document.getElementById('role-gate').hidden = true;
+  document.getElementById('admin').style.display = 'block';
+  document.getElementById('admin-user-name').textContent = authorLabel(user);
+  nastavPodleRole(role);
+}
+
+// Pravidla dovoli precist vlastni dokument v obou kolekcich, takze chybejici
+// dokument se vrati jako "neexistuje" a ne jako chyba opravneni. Chyba
+// znamena problem se spojenim — tu posilame vys.
+async function roleUzivatele(uid) {
+  if ((await db.collection('admins').doc(uid).get()).exists) return 'admin';
+  if ((await db.collection('organizers').doc(uid).get()).exists) return 'organizer';
+  return null;
+}
+
+function ukazRozcestnik(text, tlacitko) {
+  const g = document.getElementById('role-gate');
+  g.hidden = false;
+  document.getElementById('role-gate-text').textContent = text;
+  document.getElementById('role-gate-retry').hidden  = tlacitko !== 'retry';
+  document.getElementById('role-gate-logout').hidden = tlacitko !== 'logout';
+}
+
+function znovuZjistiRoli() {
+  if (cekajiciUzivatel) zjistiRoliAZobraz(cekajiciUzivatel);
+}
+
+function nastavPodleRole(role) {
+  const organizator = role === 'organizer';
+  document.body.classList.toggle('role-organizer', organizator);
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.hidden = organizator && b.dataset.tab !== 'tournaments';
+  });
+  if (organizator) {
+    // Prispevky ani sekce organizator necte — dotaz by mu pravidla odmitla.
+    doSwitchTab('tournaments', document.querySelector('.tab-btn[data-tab="tournaments"]'));
+  } else {
+    loadSections().then(loadAllPosts);   // Blog je vychozi zalozka
+  }
+}
 
 async function doLogin() {
   const email = document.getElementById('login-email').value.trim();
@@ -1429,7 +1622,9 @@ const THUMB_STEPS = [[420, 0.60], [360, 0.50], [300, 0.42]];
 // Obalka se zobrazuje v pasu 16:9 nad kartou, takze snese vyrazne min.
 const COVER_STEPS = [[320, 0.55], [260, 0.45], [220, 0.40]];
 
-function compressImage(file, maxDim, quality) {
+// Typ je volitelny: galerie blogu chce WebP, fotky vysledku JPEG (aby je
+// precetl i navazujici proces, ktery WebP nemusi umet).
+function compressImage(file, maxDim, quality, type) {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -1442,7 +1637,7 @@ function compressImage(file, maxDim, quality) {
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       canvas.toBlob(
         blob => blob ? resolve(blob) : reject(new Error('convert-failed')),
-        'image/webp', quality
+        type || 'image/webp', quality
       );
     };
     img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('decode-failed')); };
@@ -2357,6 +2552,7 @@ async function saveTournament() {
 // ── Přepínání mezi seznamem a úpravou ─────────────────────────
 function showTournamentList() {
   document.getElementById('t-view-edit').hidden = true;
+  document.getElementById('t-view-results').hidden = true;
   document.getElementById('t-view-list').hidden = false;
   loadTournamentList();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2364,7 +2560,15 @@ function showTournamentList() {
 
 function showTournamentEditor() {
   document.getElementById('t-view-list').hidden = true;
+  document.getElementById('t-view-results').hidden = true;
   document.getElementById('t-view-edit').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showTournamentResults() {
+  document.getElementById('t-view-list').hidden = true;
+  document.getElementById('t-view-edit').hidden = true;
+  document.getElementById('t-view-results').hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -2376,18 +2580,36 @@ function newTournament() {
 async function loadTournamentList() {
   const list = document.getElementById('t-list');
   list.innerHTML = '<div class="posts-loading">Načítám…</div>';
+  const organizator = userRole === 'organizer';
   try {
-    const snap = await db.collection('tournaments').get();
-    if (snap.empty) { list.innerHTML = '<div class="posts-empty">Žádné turnaje. Založ první tlačítkem nahoře.</div>'; return; }
-    const rows = snap.docs
+    // Organizator nesmi vypsat celou kolekci — pravidla mu nezverejnene
+    // turnaje neukazi a vypis by skoncil chybou. Proto dotaz s filtrem.
+    const snap = organizator
+      ? await db.collection('tournaments').where('published', '==', true).get()
+      : await db.collection('tournaments').get();
+    let rows = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.date?.toMillis?.() ?? 0) - (b.date?.toMillis?.() ?? 0));
 
-    // Pocty prihlasenych stahujeme rovnou, aby byly videt v prehledu.
-    await Promise.all(rows.map(async x => {
-      try { x.regCount = (await db.collection('tournaments').doc(x.id).collection('registrations').get()).docs.length; }
-      catch(e) { x.regCount = null; }
-    }));
+    if (organizator) {
+      // Jen ligova kola prave bezici sezony; nic jineho ho nezajima.
+      const s = await aktivniSezona();
+      rows = rows.filter(x => jeLigoveKolo(x) && (!s || x.seasonId === s.id));
+    } else {
+      // Pocty prihlasenych stahujeme rovnou, aby byly videt v prehledu.
+      await Promise.all(rows.map(async x => {
+        try { x.regCount = (await db.collection('tournaments').doc(x.id).collection('registrations').get()).docs.length; }
+        catch(e) { x.regCount = null; }
+      }));
+    }
+
+    vykresliPosledniKolo(rows);
+    if (!rows.length) {
+      list.innerHTML = organizator
+        ? '<div class="posts-empty">Zatím tu není žádné kolo ligy.</div>'
+        : '<div class="posts-empty">Žádné turnaje. Založ první tlačítkem nahoře.</div>';
+      return;
+    }
 
     // Rozdeleni na nadchazejici a archiv (probehle). Archiv je slozeny
     // a probehlym turnajum jsou vypnute vsechny akce krome kopirovani.
@@ -2400,6 +2622,42 @@ async function loadTournamentList() {
     list.innerHTML = '<div class="posts-empty">Chyba při načítání.</div>';
     console.error(e);
   }
+}
+
+// Ligove kolo pozname podle toho, ze patri do sezony a ma poradi.
+// Turnaje mimo ligu (jednorazovky) vysledky nenahravaji.
+function jeLigoveKolo(x) {
+  return !!x.seasonId && Number.isInteger(x.round) && x.round > 0;
+}
+
+// Sezony se ctou verejne, takze je precte i organizator.
+let cacheSezon = null;
+async function aktivniSezona() {
+  if (!cacheSezon) {
+    const snap = await db.collection('seasons').get();
+    cacheSezon = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  return cacheSezon.find(s => s.active) || null;
+}
+
+// Pruh s poslednim uz zacatym kolem. Turnaj se v okamziku zacatku
+// propadne do sbaleneho archivu, a organizator v herne ho tam nema
+// proc hledat.
+function vykresliPosledniKolo(rows) {
+  const box = document.getElementById('r-last');
+  const kola = rows.filter(x => jeLigoveKolo(x) && isTournamentPast(x));
+  const k = kola.length ? kola[kola.length - 1] : null;
+  if (!k) { box.hidden = true; box.innerHTML = ''; return; }
+  const d = k.date?.toDate?.();
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="r-last-info">
+      <div class="r-last-label">Poslední kolo</div>
+      <div class="r-last-title">${escapeHtml(k.title) || k.round + '. kolo'}</div>
+      <div class="r-last-date">${d ? d.toLocaleDateString('cs-CZ', { day:'numeric', month:'long', year:'numeric' }) : ''}</div>
+    </div>
+    <button class="btn-save" type="button">Výsledky</button>`;
+  box.querySelector('button').addEventListener('click', () => otevriVysledky(k.id));
 }
 
 function isTournamentPast(x) {
@@ -2435,6 +2693,26 @@ function tournamentRow(x, past) {
   item.className = 't-row' + (past ? ' past' : '');
   // U probehlych turnaju je aktivni jen Kopírovat, ostatni akce jsou vypnute.
   const off = past ? 'disabled' : '';
+  // Vysledky naopak davaji smysl az po zacatku kola, takze u probehlych
+  // turnaju zustavaji aktivni — prave tam patri.
+  const kolo = jeLigoveKolo(x);
+  const vysledky = kolo
+    ? `<button class="btn-sm" ${past ? '' : 'disabled'} onclick="otevriVysledky('${x.id}')">Výsledky</button>`
+    : '';
+  const spravce = userRole === 'organizer' ? '' : `
+      <button class="btn-sm" ${off} onclick="editTournament('${x.id}')">Upravit</button>
+      <button class="btn-sm publish-btn ${x.published ? 'active' : ''}" ${off} onclick="toggleTournament('${x.id}', ${!!x.published})">
+        ${x.published ? 'Skrýt' : 'Zveřejnit'}
+      </button>
+      <button class="btn-sm" onclick="copyTournament('${x.id}')">Kopírovat</button>
+      <button class="btn-sm danger" ${off} onclick="deleteTournament('${x.id}', this)">Smazat</button>`;
+  // Prihlasene organizator nespravuje, takze mu sloupec s poctem jen prekazi
+  // (stejne by v nem mel otaznik — pocty se pro nej nestahuji).
+  const prihlaseni = userRole === 'organizer' ? '' : `
+    <div class="t-row-regs">
+      <b>${x.regCount === null || x.regCount === undefined ? '?' : x.regCount}${x.capacity ? ' / ' + x.capacity : ''}</b>
+      přihlášených
+    </div>`;
   item.innerHTML = `
     <div class="t-row-date">
       <div class="t-row-day">${d ? d.getDate() : '—'}</div>
@@ -2450,17 +2728,9 @@ function tournamentRow(x, past) {
         ${past ? '<span class="status-badge draft">Proběhlý</span>' : ''}
       </div>
     </div>
-    <div class="t-row-regs">
-      <b>${x.regCount === null ? '?' : x.regCount}${x.capacity ? ' / ' + x.capacity : ''}</b>
-      přihlášených
-    </div>
+    ${prihlaseni}
     <div class="t-row-act">
-      <button class="btn-sm" ${off} onclick="editTournament('${x.id}')">Upravit</button>
-      <button class="btn-sm publish-btn ${x.published ? 'active' : ''}" ${off} onclick="toggleTournament('${x.id}', ${!!x.published})">
-        ${x.published ? 'Skrýt' : 'Zveřejnit'}
-      </button>
-      <button class="btn-sm" onclick="copyTournament('${x.id}')">Kopírovat</button>
-      <button class="btn-sm danger" ${off} onclick="deleteTournament('${x.id}', this)">Smazat</button>
+      ${vysledky}${spravce}
     </div>
   `;
   return item;
@@ -2579,6 +2849,396 @@ async function renderRegistrations(tournamentId, box) {
     box.appendChild(row);
   });
 }
+
+// ── Výsledky kola ─────────────────────────────────────────────
+// Organizator v herne vyfoti obrazovku s vysledky a posle ji sem. Fotky
+// jdou na Disk majitele ligy pres prijmovy skript (Google Apps Script),
+// ne do Firestore: cte je navazujici proces, ktery z nich vytahne
+// vysledky a zapise je do tabulek.
+//
+// Adresa skriptu neni tajna — skript si u kazdeho pozadavku sam overi,
+// kdo ho posila, podle prilozeneho prihlasovaciho tokenu.
+const PRIJEM_URL = 'https://script.google.com/macros/s/AKfycbygJytX2ZrFpNn2aF_Uky1Fh_Cr21TdN8zCQPXwyMXA-28orXcYSIAnz_Q6xQRZE9VVsQ/exec';
+
+// Limity hlida i skript; tady jsou proto, aby organizator nezjistil az
+// po minute nahravani, ze se fotka stejne nevejde.
+const R_PRIMO_MAX  = 8 * 1024 * 1024;    // do teto velikosti posilame original
+const R_STROP      = 10 * 1024 * 1024;   // co skript prijme
+const R_MAX_FOTEK  = 30;
+const R_MAX_RADKU  = 64;
+const R_JPEG_DELSI = 3000;               // delsi strana po prevodu
+const R_JPEG_KVALITA = 0.85;
+const R_TYPY_PRIMO = ['image/jpeg', 'image/png', 'image/webp'];
+
+let rKolo   = null;    // { id, round, seasonId, title, date }
+let rFotky  = [];      // { photoId, file, nahled, stav, chyba }
+let rFronta = false;   // bezi odesilaci smycka?
+
+// ID fotky si drzi pres opakovani, aby se po vypadku spojeni neulozila
+// na Disk dvakrat — skript podle nej pozna, ze uz ji ma.
+function novePhotoId() {
+  const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return [...crypto.getRandomValues(new Uint8Array(8))].map(n => abc[n % abc.length]).join('');
+}
+
+async function otevriVysledky(id) {
+  let t;
+  try {
+    const doc = await db.collection('tournaments').doc(id).get();
+    if (!doc.exists) { alert('Turnaj se nepodařilo načíst.'); return; }
+    t = { id, ...doc.data() };
+  } catch(e) {
+    console.error(e);
+    alert('Turnaj se nepodařilo načíst.');
+    return;
+  }
+  rKolo = { id, round: t.round, seasonId: t.seasonId,
+            title: t.title || '', date: t.date?.toDate?.() || null };
+  rFotky = [];
+  rFronta = false;
+
+  document.getElementById('r-panel-title').textContent = 'Výsledky – ' + rKolo.round + '. kolo';
+  document.getElementById('r-sub').textContent = rKolo.date
+    ? rKolo.date.toLocaleDateString('cs-CZ', { day:'numeric', month:'long', year:'numeric' })
+      + (rKolo.title ? ' · ' + rKolo.title : '')
+    : rKolo.title;
+
+  nastavStatus('');
+  vykresliFotky();
+  await pripravBalicky();
+  document.getElementById('r-note').value = nactiKoncept().note || '';
+  showTournamentResults();
+}
+
+function odejitZVysledku() {
+  if (!potvrdOdchod()) return;
+  rKolo = null;
+  rFotky.forEach(f => URL.revokeObjectURL(f.nahled));
+  rFotky = [];
+  showTournamentList();
+}
+
+// Odchod uprostred nahravani by rozdelal kolo — at to neni omylem.
+function nahravaniBezi() {
+  return rFotky.some(f => f.stav === 'ceka' || f.stav === 'nahrava');
+}
+function potvrdOdchod() {
+  return !nahravaniBezi()
+      || confirm('Fotky se ještě nahrávají. Když teď odejdeš, nedokončené se neuloží. Opravdu odejít?');
+}
+
+// ── Fotky ─────────────────────────────────────────────────────
+
+function vykresliFotky() {
+  const box = document.getElementById('r-photos');
+  const pocet = document.getElementById('r-photo-count');
+  pocet.textContent = rFotky.length
+    ? rFotky.filter(f => f.stav === 'hotovo').length + ' z ' + rFotky.length + ' nahráno'
+    : '';
+  box.innerHTML = '';
+  rFotky.forEach(f => {
+    const stavText = { ceka: 'Čeká', nahrava: 'Nahrává se…', hotovo: 'Hotovo',
+                       chyba: f.chyba || 'Chyba' }[f.stav];
+    const tridaStavu = f.stav === 'hotovo' ? 'ok' : f.stav === 'chyba' ? 'err' : '';
+    const item = document.createElement('div');
+    item.className = 'r-photo' + (f.stav === 'chyba' ? ' err' : f.stav === 'hotovo' ? ' ok' : '');
+    item.innerHTML = `
+      <div class="r-photo-img"><img alt="" /></div>
+      <div class="r-photo-foot">
+        <span class="r-photo-state ${tridaStavu}">${escapeHtml(stavText)}</span>
+        ${f.stav === 'chyba' ? '<button type="button" class="r-retry">Zkusit znovu</button>' : ''}
+        ${f.stav === 'nahrava' ? '' : '<button type="button" class="danger r-del">Odebrat</button>'}
+      </div>`;
+    item.querySelector('img').src = f.nahled;
+    const retry = item.querySelector('.r-retry');
+    if (retry) retry.addEventListener('click', () => { f.stav = 'ceka'; vykresliFotky(); zpracujFrontu(); });
+    const del = item.querySelector('.r-del');
+    if (del) del.addEventListener('click', () => odeberFotku(f));
+    box.appendChild(item);
+  });
+  aktualizujDokonceni();
+}
+
+function odeberFotku(f) {
+  // Uz nahranou fotku z Disku nemazeme — skript zamerne nic nemaze.
+  if (f.stav === 'hotovo' &&
+      !confirm('Fotka je už nahraná na Disku. Odebráním zmizí jen z tohoto seznamu.')) return;
+  URL.revokeObjectURL(f.nahled);
+  rFotky = rFotky.filter(x => x !== f);
+  vykresliFotky();
+}
+
+function pridejFotky(files) {
+  const obrazky = [...files].filter(f => f.type.startsWith('image/'));
+  // Strop hlida i skript, ale radsi to rekneme hned, nez po nahravani.
+  const volno = R_MAX_FOTEK - rFotky.length;
+  if (obrazky.length > volno) {
+    nastavStatus(volno > 0
+      ? `Na jedno kolo jde nahrát nejvýš ${R_MAX_FOTEK} fotek — beru prvních ${volno}.`
+      : `Na jedno kolo jde nahrát nejvýš ${R_MAX_FOTEK} fotek.`, 'err');
+  } else if (obrazky.length) {
+    nastavStatus('');
+  }
+  obrazky.slice(0, Math.max(0, volno)).forEach(file => {
+    rFotky.push({ photoId: novePhotoId(), file, nahled: URL.createObjectURL(file), stav: 'ceka' });
+  });
+  vykresliFotky();
+  zpracujFrontu();
+}
+
+// Odesila se po jedne, at je stav kazde fotky videt a at slabe pripojeni
+// v herne neskonci tim, ze spadne vsechno najednou.
+async function zpracujFrontu() {
+  if (rFronta) return;
+  rFronta = true;
+  try {
+    for (;;) {
+      const f = rFotky.find(x => x.stav === 'ceka');
+      if (!f) break;
+      await nahrajFotku(f);
+    }
+  } finally {
+    rFronta = false;
+  }
+}
+
+async function nahrajFotku(f) {
+  f.stav = 'nahrava';
+  vykresliFotky();
+  try {
+    const { blob, mimeType } = await pripravFotku(f.file);
+    // Vetsi uz skript nevezme, tak ji tam neposilame.
+    if (blob.size > R_STROP) throw new Error('moc-velka');
+    await volejSkript({
+      action: 'photo',
+      seasonId: rKolo.seasonId,
+      round: rKolo.round,
+      photoId: f.photoId,
+      mimeType,
+      data: await blobNaBase64(blob)
+    });
+    f.stav = 'hotovo';
+    f.chyba = '';
+  } catch(e) {
+    console.warn('Fotka se nenahrála:', e);
+    f.stav = 'chyba';
+    f.chyba = popisChyby(e);
+  }
+  vykresliFotky();
+}
+
+// Fotku v rozumnem formatu a velikosti posilame beze zmeny. Vetsi prevedeme
+// na JPEG s delsi stranou 3000 px — zmenseni pro blog je na tohle prilis
+// hrube, text na obrazovce s vysledky by se rozmazal a nedal precist.
+async function pripravFotku(file) {
+  if (file.size <= R_PRIMO_MAX && R_TYPY_PRIMO.includes(file.type)) {
+    return { blob: file, mimeType: file.type };
+  }
+  const blob = await compressImage(file, R_JPEG_DELSI, R_JPEG_KVALITA, 'image/jpeg');
+  return { blob, mimeType: 'image/jpeg' };
+}
+
+function blobNaBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload  = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new Error('neplatna-fotka'));
+    r.readAsDataURL(blob);
+  });
+}
+
+const pockej = ms => new Promise(r => setTimeout(r, ms));
+
+// Telo jde jako prosty text: Apps Script neumi odpovedet na predbezny
+// dotaz CORS, takze stranka nesmi poslat zadnou vlastni hlavicku. Token
+// proto cestuje v tele, ne v Authorization.
+//
+// Skript odpovida vzdy stavem 200, takze se ridime polem "ok".
+async function jedenPozadavek(payload, cerstvyToken) {
+  // ID token plati hodinu. Pri kazdem pozadavku si rekneme o aktualni;
+  // s cerstvyToken vynutime novy, kdyz skript hlasi vyprsene prihlaseni.
+  const idToken = await auth.currentUser.getIdToken(!!cerstvyToken);
+  let res;
+  try {
+    res = await fetch(PRIJEM_URL, { method: 'POST', body: JSON.stringify({ ...payload, idToken }) });
+  } catch(e) {
+    throw new Error('sit');
+  }
+  if (!res.ok) throw new Error('sit');
+  return res.json();
+}
+
+// Dva kody znamenaji "za chvili to muze projit": vyprsely token obnovime
+// a chvilkovou zaneprazdnenost skriptu pockame. Vic nez jedno opakovani
+// nema smysl delat potichu — dalsi uz je na organizatorovi.
+async function volejSkript(payload) {
+  let odp = await jedenPozadavek(payload, false);
+  if (!odp.ok && odp.error === 'neprihlaseny') {
+    odp = await jedenPozadavek(payload, true);
+  } else if (!odp.ok && odp.error === 'zkus-znovu') {
+    await pockej(1500);
+    odp = await jedenPozadavek(payload, false);
+  }
+  if (!odp.ok) throw new Error(odp.error || 'chyba');
+  return odp;
+}
+
+function popisChyby(e) {
+  return {
+    'neprihlaseny':     'Přihlášení vypršelo — přihlas se prosím znovu.',
+    'bez-opravneni':    'Tenhle účet nemá právo nahrávat výsledky.',
+    'neznama-sezona':   'Sezóna není v příjmovém skriptu nastavená.',
+    'neplatne-kolo':    'Neplatné číslo kola.',
+    'neplatny-typ':     'Nepodporovaný formát — jen JPEG, PNG nebo WebP.',
+    'neplatna-fotka':   'Fotka se nepodařilo přečíst.',
+    'moc-velka':        'Fotka je větší než 10 MB.',
+    'moc-fotek':        `Na jedno kolo jde nahrát nejvýš ${R_MAX_FOTEK} fotek.`,
+    'zadne-fotky':      'Nejdřív nahraj aspoň jednu fotku.',
+    'neplatne-balicky': 'Balíčky se nepodařilo uložit — zkontroluj řádky.',
+    'neplatny-text':    'Poznámka je moc dlouhá.',
+    'zkus-znovu':       'Nepovedlo se to napoprvé ani napodruhé — zkus to prosím za chvíli.',
+    'sit':              'Nepovedlo se spojení — zkontroluj připojení a zkus to znovu.'
+  }[e && e.message] || 'Nepovedlo se — zkus to prosím znovu.';
+}
+
+// ── Balíčky a poznámka ────────────────────────────────────────
+
+async function pripravBalicky() {
+  const koncept = nactiKoncept();
+  if (koncept.decks && koncept.decks.length) { vykresliBalicky(koncept.decks); return; }
+  // Jmena predvyplnime z prihlasenych — organizator je jen doplni balickem.
+  let jmena = [];
+  try {
+    const snap = await db.collection('tournaments').doc(rKolo.id).collection('registrations').get();
+    jmena = snap.docs.map(d => d.data())
+      .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt))
+      .map(r => String(r.name || '').trim())
+      .filter(Boolean);
+  } catch(e) {
+    console.warn('Přihlášené se nepodařilo načíst:', e);
+  }
+  vykresliBalicky(jmena.length
+    ? jmena.slice(0, R_MAX_RADKU).map(h => ({ hrac: h, balicek: '' }))
+    : [{ hrac: '', balicek: '' }]);
+}
+
+function vykresliBalicky(radky) {
+  const box = document.getElementById('r-decks');
+  box.innerHTML = '';
+  radky.forEach(r => box.appendChild(radekBalicku(r)));
+}
+
+function radekBalicku(r) {
+  const row = document.createElement('div');
+  row.className = 'r-deck-row';
+  row.innerHTML = `
+    <input type="text" class="r-hrac" maxlength="60" placeholder="Hráč" />
+    <input type="text" class="r-balicek" maxlength="60" placeholder="Balíček" />
+    <button type="button" class="r-deck-del" title="Smazat řádek">×</button>`;
+  row.querySelector('.r-hrac').value    = r.hrac || '';
+  row.querySelector('.r-balicek').value = r.balicek || '';
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', ulozKoncept));
+  row.querySelector('.r-deck-del').addEventListener('click', () => { row.remove(); ulozKoncept(); });
+  return row;
+}
+
+function pridejRadekBalicku() {
+  const box = document.getElementById('r-decks');
+  if (box.querySelectorAll('.r-deck-row').length >= R_MAX_RADKU) {
+    nastavStatus(`Víc než ${R_MAX_RADKU} řádků s balíčky skript nepřijme.`, 'err');
+    return;
+  }
+  box.appendChild(radekBalicku({}));
+  ulozKoncept();
+}
+
+function sebraneBalicky() {
+  return [...document.querySelectorAll('#r-decks .r-deck-row')]
+    .map(row => ({
+      hrac:    row.querySelector('.r-hrac').value.trim(),
+      balicek: row.querySelector('.r-balicek').value.trim()
+    }))
+    .filter(r => r.hrac || r.balicek);
+}
+
+// Rozepsane radky prezijou zavreni prohlizece i prepnuti zalozky.
+// Klic je na kolo, aby se dve kola nepretahovala.
+function klicKonceptu() { return rKolo ? 'ppl-vysledky-' + rKolo.id : null; }
+
+function ulozKoncept() {
+  const k = klicKonceptu();
+  if (!k) return;
+  try {
+    localStorage.setItem(k, JSON.stringify({
+      decks: sebraneBalicky(),
+      note: document.getElementById('r-note').value
+    }));
+  } catch(e) { /* plne nebo vypnute uloziste: koncept proste nebude */ }
+}
+
+function nactiKoncept() {
+  const k = klicKonceptu();
+  if (!k) return {};
+  try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; }
+  catch(e) { return {}; }
+}
+
+function zapomenKoncept() {
+  const k = klicKonceptu();
+  try { if (k) localStorage.removeItem(k); } catch(e) {}
+}
+
+// ── Dokončení ─────────────────────────────────────────────────
+
+function aktualizujDokonceni() {
+  const hotove = rFotky.filter(f => f.stav === 'hotovo').length;
+  const rozdelane = rFotky.some(f => f.stav === 'ceka' || f.stav === 'nahrava' || f.stav === 'chyba');
+  const btn = document.getElementById('r-done-btn');
+  if (btn) btn.disabled = hotove === 0 || rozdelane;
+}
+
+function nastavStatus(text, trida) {
+  const el = document.getElementById('r-status');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'save-status' + (trida ? ' ' + trida : '');
+}
+
+async function dokoncitKolo() {
+  const balicky = sebraneBalicky();
+  const prazdne = balicky.filter(r => r.hrac && !r.balicek).length;
+  if (prazdne && !confirm(`U ${prazdne} hráčů chybí balíček. Odeslat i tak?`)) return;
+
+  const btn = document.getElementById('r-done-btn');
+  btn.disabled = true;
+  nastavStatus('Odesílám…');
+  try {
+    await volejSkript({
+      action: 'done',
+      seasonId: rKolo.seasonId,
+      round: rKolo.round,
+      tournamentId: rKolo.id,
+      decks: balicky,
+      note: document.getElementById('r-note').value.trim()
+    });
+    zapomenKoncept();
+    nastavStatus('✓ Kolo odesláno. Kdybys měl ještě fotku, přidej ji a odešli znovu.', 'ok');
+  } catch(e) {
+    console.error('Dokončení se nepovedlo:', e);
+    nastavStatus(popisChyby(e), 'err');
+  }
+  aktualizujDokonceni();
+}
+
+document.getElementById('r-pick').addEventListener('click',
+  () => document.getElementById('r-input').click());
+document.getElementById('r-input').addEventListener('change', e => {
+  pridejFotky(e.target.files);
+  e.target.value = '';
+});
+document.getElementById('r-add-deck').addEventListener('click', pridejRadekBalicku);
+document.getElementById('r-done-btn').addEventListener('click', dokoncitKolo);
+document.getElementById('r-note').addEventListener('input', ulozKoncept);
 
 // ── Sezóny ────────────────────────────────────────────────────
 // Sezona drzi jen rozsah mesicu a odkazy na tabulky; terminy turnaju,
@@ -3450,6 +4110,8 @@ function switchTab(name, clickedBtn) {
   const inEditor = document.getElementById('tab-blog').classList.contains('active')
                    && !document.getElementById('blog-view-edit').hidden;
   if (inEditor) { leaveEditor(() => doSwitchTab(name, clickedBtn)); return; }
+  // Totez pro rozdelane nahravani fotek vysledku.
+  if (!document.getElementById('t-view-results').hidden && !potvrdOdchod()) return;
   doSwitchTab(name, clickedBtn);
 }
 
@@ -3459,7 +4121,7 @@ function doSwitchTab(name, clickedBtn) {
   clickedBtn.classList.add('active');
   document.getElementById('tab-' + name).classList.add('active');
   if (name === 'blog') showBlogList();
-  if (name === 'tournaments') loadTournamentList();
+  if (name === 'tournaments') showTournamentList();
   if (name === 'seasons') showSeasonList();
   if (name === 'links') showLinkList();
 }

@@ -15,7 +15,7 @@
 // je jedno, staci treba pole "email" pro prehled.
 //
 // Kolekce admins zamerne neni verejne citelna a nikdo do ni nesmi zapisovat
-// z aplikace — meni se jen rucne z konzole.
+// z aplikace — meni se jen rucne z konzole. Totez plati pro organizers.
 //
 // ── Co tahle pravidla neumi ───────────────────────────────────────────
 // Komentare a registrace smi zakladat i neprihlaseny navstevnik. Pravidla
@@ -45,6 +45,21 @@ service cloud.firestore {
     }
 
     match /admins/{uid} {
+      allow read:  if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Organizatori. Ucet, ktery smi z administrace nahrat fotky vysledku
+    // kola na Disk, a nic jineho. Role se nikde jinde v pravidlech
+    // nepouziva — zamerne: nesmi dat pravo k zadnemu dalsimu zapisu.
+    //
+    // Stejny princip jako u adminu: dokument si precte jen jeho vlastnik
+    // (aby stranka poznala svoji roli) a zapisovat z aplikace nesmi nikdo.
+    // Zaklada se rucne v konzoli, ID dokumentu je UID uctu.
+    //
+    // Cte to i skript na Disku: posle sem prihlasovaci token organizatora
+    // a podle toho, jestli se dokument precte, pozna, ze zapis smi prijmout.
+    match /organizers/{uid} {
       allow read:  if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
