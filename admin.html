@@ -570,6 +570,8 @@
     .r-done { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
               border-top: 1px solid var(--border); padding-top: 20px; }
     .r-done .btn-save:disabled { opacity: 0.4; cursor: default; }
+    /* Vypnute tlacitko musi rict proc — jinak to vypada na chybu stranky. */
+    .r-done-why { font-size: 0.8rem; color: var(--text-3); margin-top: 10px; }
 
     @media (max-width: 600px) {
       .admin-body { padding: 24px 16px; }
@@ -1014,6 +1016,7 @@
             <button class="btn-save" type="button" id="r-done-btn" disabled>Kolo je hotové</button>
             <span class="save-status" id="r-status"></span>
           </div>
+          <div class="r-done-why" id="r-done-why"></div>
         </div>
       </div>
     </div>
@@ -3252,9 +3255,28 @@ function zapomenKoncept() {
 
 function aktualizujDokonceni() {
   const hotove = rFotky.filter(f => f.stav === 'hotovo').length;
-  const rozdelane = rFotky.some(f => f.stav === 'ceka' || f.stav === 'nahrava' || f.stav === 'chyba');
+  const cekaji = rFotky.filter(f => f.stav === 'ceka' || f.stav === 'nahrava').length;
+  const chybne = rFotky.filter(f => f.stav === 'chyba').length;
   const btn = document.getElementById('r-done-btn');
-  if (btn) btn.disabled = hotove === 0 || rozdelane;
+  if (!btn) return;
+  btn.disabled = hotove === 0 || cekaji > 0 || chybne > 0;
+
+  // Vypnute tlacitko bez vysvetleni vypada jako chyba stranky. Nejcasteji
+  // se jen ceka na fotky, ale organizator to z niceho nepozna — a balicky
+  // dokonceni neblokuji, coz je dobre rict nahlas.
+  const proc = document.getElementById('r-done-why');
+  if (!proc) return;
+  if (!btn.disabled)   proc.textContent = '';
+  else if (cekaji)     proc.textContent =
+    `Čeká se na nahrání fotek (${hotove} z ${rFotky.length}). Balíčky vyplňovat nemusíš.`;
+  else if (chybne)     proc.textContent =
+    `${chybne} ${plFotka(chybne)} se nepovedlo nahrát — zkus to u nich znovu, nebo je odeber.`;
+  else                 proc.textContent =
+    'Nejdřív nahraj aspoň jednu fotku. Balíčky vyplňovat nemusíš.';
+}
+
+function plFotka(n) {
+  return n === 1 ? 'fotku se' : (n >= 2 && n <= 4 ? 'fotky se' : 'fotek se');
 }
 
 function nastavStatus(text, trida) {
