@@ -3919,13 +3919,22 @@ async function poslatOpravu() {
       nastavFixStatus('Spojení vypadlo. Zjišťuji, jestli připomínka dorazila…');
       const v = await obnovPoZapisu();
       const ted = aktualniKolo();
+      // Za doruceni se pocita jen presne ten text, ktery jsme prave
+      // poslali. U kola uz mohla cekat starsi pripominka a ta by jinak
+      // vypadala jako potvrzeni, ktere nikdo nedostal.
+      const dorazila = ted && ted.ceka_oprava
+                    && String(ted.ceka_oprava.text || '').trim() === text;
       if (!v.overeno) {
         nastavFixStatus('Spojení vypadlo a stav se nepodařilo ověřit. Obnov prosím stránku.', 'err');
-      } else if (ted && ted.ceka_oprava) {
+      } else if (dorazila) {
         zapomenOpravu(ted.soubor);
         document.getElementById('sch-fix-text').value = '';
         nastavFixStatus('✓ Připomínka dorazila, oprava se připravuje.', 'ok');
       } else {
+        // Vykresleni mezitim pole prepsalo konceptem, tak text vratime
+        // a ulozime pod aktualni soubor — at o nej spravce neprijde.
+        document.getElementById('sch-fix-text').value = text;
+        ulozOpravu();
         nastavFixStatus('Připomínka nedorazila — text zůstal v poli, zkus to prosím znovu.', 'err');
       }
     } else {
