@@ -32,6 +32,10 @@
   <link href="vendor/quill-1.3.7.snow.css" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Atribut hidden prohrava s "display" ze tridy, takze prvek se tridou
+       jako .field nebo .r-last zustal videt i se zavrenym hidden. Tohle to
+       srovna jednou pro vzdy — skryty prvek se opravdu neukaze. */
+    [hidden] { display: none !important; }
     :root {
       --bg-0: #0d0d0f; --bg-1: #13131a; --bg-2: #1a1a24; --bg-3: #22222f;
       --border: #2e2e40; --gold: #c9a84c; --gold-light: #e0c070; --gold-dim: #8a6e30;
@@ -45,9 +49,6 @@
     .login-wrap {
       min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
     }
-    /* Bez tohohle by "display: flex" vyhralo nad atributem hidden a
-       rozcestnik role by problikl pri kazdem nacteni stranky. */
-    .login-wrap[hidden] { display: none; }
     .login-card {
       background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-md);
       padding: 48px 40px; width: 100%; max-width: 380px;
@@ -102,7 +103,7 @@
     .admin-body { max-width: 960px; margin: 0 auto; padding: 40px 24px; }
 
     /* Tabs */
-    .tabs { display: flex; gap: 4px; margin-bottom: 32px; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px; width: fit-content; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 32px; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px; width: fit-content; max-width: 100%; flex-wrap: wrap; }
     .tab-btn {
       background: none; border: none; cursor: pointer; padding: 8px 20px;
       border-radius: 4px; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.06em;
@@ -570,10 +571,61 @@
     .r-done { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
               border-top: 1px solid var(--border); padding-top: 20px; }
     .r-done .btn-save:disabled { opacity: 0.4; cursor: default; }
+    /* Vypnute tlacitko musi rict proc — jinak to vypada na chybu stranky. */
+    .r-done-why { font-size: 0.8rem; color: var(--text-3); margin-top: 10px; }
+
+    /* ── Schválení výsledků ── */
+    .t-title-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .sch-pick { max-width: 420px; margin-bottom: 22px; }
+    .sch-pick select {
+      width: 100%; background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1); padding: 10px 12px; font-size: 0.92rem;
+    }
+    .sch-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .sch-title { font-family: 'Cinzel', serif; font-size: 1.15rem; color: var(--gold-light); }
+
+    .sch-box { border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 14px; font-size: 0.88rem; }
+    .sch-box-head { font-weight: 600; margin-bottom: 6px; }
+    .sch-box ul { margin: 0; padding-left: 20px; }
+    .sch-box li { margin: 3px 0; }
+    .sch-box.err  { background: rgba(192,57,43,0.12);  border: 1px solid var(--red);   color: var(--text-1); }
+    .sch-box.err  .sch-box-head { color: var(--red); }
+    .sch-box.warn { background: rgba(201,168,76,0.10); border: 1px solid var(--gold-dim); color: var(--text-1); }
+    .sch-box.warn .sch-box-head { color: var(--gold); }
+    .sch-box.note { background: var(--bg-2); border: 1px solid var(--border); color: var(--text-2); }
+    .sch-box.note .sch-box-head { color: var(--text-3); }
+
+    /* Tabulky se na uzkem displeji posouvaji do stran misto orezani. */
+    .sch-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .sch-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
+    .sch-table th, .sch-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    .sch-table th {
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--text-3); border-bottom-color: var(--gold-dim);
+    }
+    .sch-table td { color: var(--text-1); }
+    .sch-table tbody tr:hover { background: var(--bg-2); }
+    .sch-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .sch-who-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .sch-who-name { color: var(--text-1); font-weight: 500; min-width: 140px; }
+    .sch-who-row select {
+      flex: 1; min-width: 200px; background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1); padding: 9px 12px; font-size: 0.9rem;
+    }
+    .sch-who-row select:invalid { border-color: var(--gold-dim); color: var(--text-3); }
+    #sch-article {
+      width: 100%; background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1); padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem;
+      line-height: 1.6; resize: vertical;
+    }
 
     @media (max-width: 600px) {
       .admin-body { padding: 24px 16px; }
       .login-card { padding: 32px 24px; }
+      /* Ctyri zalozky se na uzky displej v jedne rade nevejdou. */
+      .tab-btn { padding: 8px 12px; font-size: 0.76rem; }
       .editor-actions { flex-direction: column; align-items: flex-start; }
       .publish-toggle { margin-left: 0; }
       /* V herne se nahrava z mobilu — radky s balicky pod sebe. */
@@ -908,9 +960,21 @@
         <!-- Posledni uz zacate kolo. Organizator v herne ho tak nemusi
              hledat ve sbalenem archivu probehlych turnaju. -->
         <div class="r-last" id="r-last" hidden></div>
+        <!-- Navrh vysledku ceka na schvaleni. Vidi ho jen spravce. -->
+        <div class="r-last" id="sch-bar" hidden>
+          <div class="r-last-info">
+            <div class="r-last-label">Výsledky ke schválení</div>
+            <div class="r-last-title" id="sch-bar-title"></div>
+            <div class="r-last-date" id="sch-bar-sub"></div>
+          </div>
+          <button class="btn-save" type="button" id="sch-bar-btn">Zkontrolovat</button>
+        </div>
         <div class="panel-title panel-title-row">
           Vypsané turnaje
-          <button class="btn-save only-admin" onclick="newTournament()">+ Nový turnaj</button>
+          <span class="t-title-act">
+            <button class="btn-sm only-admin" type="button" id="sch-open">Návrhy výsledků</button>
+            <button class="btn-save only-admin" onclick="newTournament()">+ Nový turnaj</button>
+          </span>
         </div>
         <div class="posts-list" id="t-list">
           <div class="posts-loading">Načítám…</div>
@@ -1014,6 +1078,71 @@
             <button class="btn-save" type="button" id="r-done-btn" disabled>Kolo je hotové</button>
             <span class="save-status" id="r-status"></span>
           </div>
+          <div class="r-done-why" id="r-done-why"></div>
+        </div>
+      </div>
+
+      <!-- Pohled 4: schvaleni vysledku. Server z nahranych fotek pripravi
+           navrh, spravce ho tady zkontroluje a teprve po schvaleni se
+           zapise do tabulek a zmeni poradi na webu.
+           Vsechno v navrhu pochazi z fotek a od organizatoru, takze se to
+           vypisuje vyhradne pres textContent — viz vypisTabulku. -->
+      <div id="t-view-approve" hidden>
+        <button class="btn-back" type="button" onclick="odejitZeSchvaleni()">← Zpět na seznam turnajů</button>
+        <div class="panel-title">Schválení výsledků</div>
+
+        <div class="posts-loading" id="sch-loading">Načítám návrhy… (může to pár sekund trvat)</div>
+        <div class="posts-empty"   id="sch-empty" hidden></div>
+
+        <div id="sch-body" hidden>
+          <div class="field sch-pick" id="sch-pick" hidden>
+            <label for="sch-select">Kolo</label>
+            <select id="sch-select"></select>
+          </div>
+
+          <div class="sch-head">
+            <span class="sch-title" id="sch-title"></span>
+            <span class="status-badge published" id="sch-written" hidden>Zapsáno</span>
+          </div>
+
+          <div class="sch-box err"  id="sch-errs"  hidden></div>
+          <div class="sch-box warn" id="sch-warns" hidden></div>
+          <div class="sch-box note" id="sch-note"  hidden></div>
+
+          <div class="r-block">
+            <div class="r-block-head">Pořadí</div>
+            <div class="sch-scroll" id="sch-standings"></div>
+          </div>
+
+          <div class="r-block" id="sch-who-block" hidden>
+            <div class="r-block-head">Kdo to je?</div>
+            <div class="r-hint">
+              Tyhle hráče se z fotek nepodařilo spárovat se seznamem. Vyber u každého,
+              koho tím organizátor myslel.
+            </div>
+            <div id="sch-who"></div>
+          </div>
+
+          <div class="r-block">
+            <div class="r-block-head">Zápasy</div>
+            <div class="sch-scroll" id="sch-matches"></div>
+          </div>
+
+          <div class="r-block">
+            <div class="r-block-head">
+              Článek
+              <button class="btn-sm" type="button" id="sch-copy">Zkopírovat článek</button>
+              <span class="r-block-count" id="sch-copy-done"></span>
+            </div>
+            <div class="r-hint">Nikam se nezveřejní sám — zkopíruj si ho do blogu, až budeš chtít.</div>
+            <textarea id="sch-article" rows="10" readonly></textarea>
+          </div>
+
+          <div class="r-done">
+            <button class="btn-save" type="button" id="sch-btn" disabled>Schválit a zapsat</button>
+            <span class="save-status" id="sch-status"></span>
+          </div>
+          <div class="r-done-why" id="sch-why"></div>
         </div>
       </div>
     </div>
@@ -1385,11 +1514,15 @@ function nastavPodleRole(role) {
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.hidden = organizator && b.dataset.tab !== 'tournaments';
   });
+  // Nenapadne tlacitko na navrhy vidi jen spravce a teprve az se vi role.
+  document.getElementById('sch-open').hidden = organizator;
   if (organizator) {
     // Prispevky ani sekce organizator necte — dotaz by mu pravidla odmitla.
+    // Schvalovaci skript se mu taky vubec nevola.
     doSwitchTab('tournaments', document.querySelector('.tab-btn[data-tab="tournaments"]'));
   } else {
     loadSections().then(loadAllPosts);   // Blog je vychozi zalozka
+    zkusHashSchvaleni();
   }
 }
 
@@ -2558,6 +2691,7 @@ async function saveTournament() {
 function showTournamentList() {
   document.getElementById('t-view-edit').hidden = true;
   document.getElementById('t-view-results').hidden = true;
+  document.getElementById('t-view-approve').hidden = true;
   document.getElementById('t-view-list').hidden = false;
   loadTournamentList();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2566,6 +2700,7 @@ function showTournamentList() {
 function showTournamentEditor() {
   document.getElementById('t-view-list').hidden = true;
   document.getElementById('t-view-results').hidden = true;
+  document.getElementById('t-view-approve').hidden = true;
   document.getElementById('t-view-edit').hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2573,7 +2708,16 @@ function showTournamentEditor() {
 function showTournamentResults() {
   document.getElementById('t-view-list').hidden = true;
   document.getElementById('t-view-edit').hidden = true;
+  document.getElementById('t-view-approve').hidden = true;
   document.getElementById('t-view-results').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showTournamentApprove() {
+  document.getElementById('t-view-list').hidden = true;
+  document.getElementById('t-view-edit').hidden = true;
+  document.getElementById('t-view-results').hidden = true;
+  document.getElementById('t-view-approve').hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -2609,6 +2753,9 @@ async function loadTournamentList() {
     }
 
     vykresliPosledniKolo(rows);
+    // Navrhy se ptame az po vykresleni seznamu a nepockame si na ne:
+    // dotaz trva i nekolik sekund a seznam na nem nesmi viset.
+    zkontrolujNavrhy();
     if (!rows.length) {
       list.innerHTML = organizator
         ? '<div class="posts-empty">Zatím tu není žádné kolo ligy.</div>'
@@ -2649,6 +2796,7 @@ async function aktivniSezona() {
 // propadne do sbaleneho archivu, a organizator v herne ho tam nema
 // proc hledat.
 function vykresliPosledniKolo(rows) {
+  if (userRole === 'organizer') document.getElementById('sch-bar').hidden = true;
   const box = document.getElementById('r-last');
   const kola = rows.filter(x => jeLigoveKolo(x) && isTournamentPast(x));
   const k = kola.length ? kola[kola.length - 1] : null;
@@ -2865,6 +3013,11 @@ async function renderRegistrations(tournamentId, box) {
 // kdo ho posila, podle prilozeneho prihlasovaciho tokenu.
 const PRIJEM_URL = 'https://script.google.com/macros/s/AKfycbyPQ43FSJE8dGRxlwL8FdsDX7oQKT0yHmaXAPQaHhk_q2FGOzhV2vZGFeCFpKginGDI4Q/exec';
 
+// Druhy skript: z nahranych fotek pripravi navrh vysledku kola a po
+// schvaleni ho zapise do Google tabulek. Stejny zpusob volani, jen jina
+// adresa — proto bere jedenPozadavek adresu jako parametr.
+const SCHVALENI_URL = 'https://script.google.com/macros/s/AKfycbwaJZpr978NXtqRx_HxuOjXWJUtQylOMo-vCPJwB5FMiO7tTGP15g_KR_JJfceLbnVr5w/exec';
+
 // Limity hlida i skript; tady jsou proto, aby organizator nezjistil az
 // po minute nahravani, ze se fotka stejne nevejde.
 const R_PRIMO_MAX  = 8 * 1024 * 1024;    // do teto velikosti posilame original
@@ -3014,7 +3167,7 @@ async function nahrajFotku(f) {
     const { blob, mimeType } = await pripravFotku(f.file);
     // Vetsi uz skript nevezme, tak ji tam neposilame.
     if (blob.size > R_STROP) throw new Error('moc-velka');
-    await volejSkript({
+    await volejSkript(PRIJEM_URL, {
       action: 'photo',
       seasonId: rKolo.seasonId,
       round: rKolo.round,
@@ -3059,32 +3212,49 @@ const pockej = ms => new Promise(r => setTimeout(r, ms));
 // proto cestuje v tele, ne v Authorization.
 //
 // Skript odpovida vzdy stavem 200, takze se ridime polem "ok".
-async function jedenPozadavek(payload, cerstvyToken) {
+// Adresa je parametr — stejne se mluvi s prijmem fotek i se schvalovanim.
+async function jedenPozadavek(url, payload, cerstvyToken) {
   // ID token plati hodinu. Pri kazdem pozadavku si rekneme o aktualni;
   // s cerstvyToken vynutime novy, kdyz skript hlasi vyprsene prihlaseni.
   const idToken = await auth.currentUser.getIdToken(!!cerstvyToken);
   let res;
   try {
-    res = await fetch(PRIJEM_URL, { method: 'POST', body: JSON.stringify({ ...payload, idToken }) });
+    res = await fetch(url, { method: 'POST', body: JSON.stringify({ ...payload, idToken }) });
   } catch(e) {
-    throw new Error('sit');
+    throw chybaSite();
   }
-  if (!res.ok) throw new Error('sit');
-  return res.json();
+  if (!res.ok) throw chybaSite();
+  // Odpoved, ktera neni platny JSON, bereme stejne jako vypadek spojeni:
+  // taky nevime, jestli na druhe strane neco probehlo, nebo ne.
+  try { return await res.json(); }
+  catch(e) { throw chybaSite(); }
+}
+
+const chybaSite = () => Object.assign(new Error('sit'), { kod: 'sit', zprava: '' });
+
+// Chyba nese kod i hotovou ceskou hlasku, kdyz ji skript posila.
+// Schvalovaci skript ji posila vzdy, prijem fotek ne — tam si text
+// doplni popisChyby.
+function chybaSkriptu(odp) {
+  const kod = odp && odp.error ? String(odp.error) : 'chyba';
+  return Object.assign(new Error(kod), {
+    kod,
+    zprava: odp && typeof odp.zprava === 'string' ? odp.zprava : ''
+  });
 }
 
 // Dva kody znamenaji "za chvili to muze projit": vyprsely token obnovime
 // a chvilkovou zaneprazdnenost skriptu pockame. Vic nez jedno opakovani
-// nema smysl delat potichu — dalsi uz je na organizatorovi.
-async function volejSkript(payload) {
-  let odp = await jedenPozadavek(payload, false);
+// nema smysl delat potichu — dalsi uz je na cloveku.
+async function volejSkript(url, payload) {
+  let odp = await jedenPozadavek(url, payload, false);
   if (!odp.ok && odp.error === 'neprihlaseny') {
-    odp = await jedenPozadavek(payload, true);
+    odp = await jedenPozadavek(url, payload, true);
   } else if (!odp.ok && odp.error === 'zkus-znovu') {
     await pockej(1500);
-    odp = await jedenPozadavek(payload, false);
+    odp = await jedenPozadavek(url, payload, false);
   }
-  if (!odp.ok) throw new Error(odp.error || 'chyba');
+  if (!odp.ok) throw chybaSkriptu(odp);
   return odp;
 }
 
@@ -3103,7 +3273,7 @@ function popisChyby(e) {
     'neplatny-text':    'Poznámka je moc dlouhá.',
     'zkus-znovu':       'Nepovedlo se to napoprvé ani napodruhé — zkus to prosím za chvíli.',
     'sit':              'Nepovedlo se spojení — zkontroluj připojení a zkus to znovu.'
-  }[e && e.message] || 'Nepovedlo se — zkus to prosím znovu.';
+  }[e && (e.kod || e.message)] || 'Nepovedlo se — zkus to prosím znovu.';
 }
 
 // ── Balíčky a poznámka ────────────────────────────────────────
@@ -3252,9 +3422,28 @@ function zapomenKoncept() {
 
 function aktualizujDokonceni() {
   const hotove = rFotky.filter(f => f.stav === 'hotovo').length;
-  const rozdelane = rFotky.some(f => f.stav === 'ceka' || f.stav === 'nahrava' || f.stav === 'chyba');
+  const cekaji = rFotky.filter(f => f.stav === 'ceka' || f.stav === 'nahrava').length;
+  const chybne = rFotky.filter(f => f.stav === 'chyba').length;
   const btn = document.getElementById('r-done-btn');
-  if (btn) btn.disabled = hotove === 0 || rozdelane;
+  if (!btn) return;
+  btn.disabled = hotove === 0 || cekaji > 0 || chybne > 0;
+
+  // Vypnute tlacitko bez vysvetleni vypada jako chyba stranky. Nejcasteji
+  // se jen ceka na fotky, ale organizator to z niceho nepozna — a balicky
+  // dokonceni neblokuji, coz je dobre rict nahlas.
+  const proc = document.getElementById('r-done-why');
+  if (!proc) return;
+  if (!btn.disabled)   proc.textContent = '';
+  else if (cekaji)     proc.textContent =
+    `Čeká se na nahrání fotek (${hotove} z ${rFotky.length}). Balíčky vyplňovat nemusíš.`;
+  else if (chybne)     proc.textContent =
+    `${chybne} ${plFotka(chybne)} se nepovedlo nahrát — zkus to u nich znovu, nebo je odeber.`;
+  else                 proc.textContent =
+    'Nejdřív nahraj aspoň jednu fotku. Balíčky vyplňovat nemusíš.';
+}
+
+function plFotka(n) {
+  return n === 1 ? 'fotku' : (n >= 2 && n <= 4 ? 'fotky' : 'fotek');
 }
 
 function nastavStatus(text, trida) {
@@ -3273,7 +3462,7 @@ async function dokoncitKolo() {
   btn.disabled = true;
   nastavStatus('Odesílám…');
   try {
-    await volejSkript({
+    await volejSkript(PRIJEM_URL, {
       action: 'done',
       seasonId: rKolo.seasonId,
       round: rKolo.round,
@@ -3299,6 +3488,451 @@ document.getElementById('r-input').addEventListener('change', e => {
 document.getElementById('r-add-deck').addEventListener('click', pridejRadekBalicku);
 document.getElementById('r-done-btn').addEventListener('click', dokoncitKolo);
 document.getElementById('r-note').addEventListener('input', ulozKoncept);
+
+// ── Schválení výsledků ────────────────────────────────────────
+// Server z nahranych fotek pripravi navrh vysledku kola. Spravce ho tady
+// zkontroluje a teprve po schvaleni ho skript zapise do Google tabulek —
+// poradi na webu se tim zmeni samo.
+//
+// Obsah navrhu je precteny z fotek a doplneny organizatory, takze se k nemu
+// chovame jako k cizimu textu: vypisuje se vyhradne pres textContent,
+// vcetne clanku. Nic z toho se nikdy nevklada jako HTML.
+
+let schKola   = [];     // [{ kolo, mesic, soubor, zapsano, navrh }]
+let schJmena  = [];     // hraci v celkovem poradi, pro vyber u "Kdo to je?"
+let schSoubor = null;   // ktery navrh je prave na obrazovce
+let schBezi   = false;  // probiha zapis?
+let schDotaz  = null;   // prave bezici dotaz na navrhy, at nebezi dvakrat
+let schPoradi = 0;      // kolikaty dotaz se odeslal
+let schPosledni = 0;    // z ktereho dotazu jsou data v schKola
+
+// Vzdy se ptame znovu: server mohl mezitim pripravit novy navrh a
+// otevrena stranka by o nem jinak nevedela. Sdilime jen dotaz, ktery
+// prave bezi, at se neposila dvakrat zaroven.
+//
+// Poradove cislo hlida, aby opozdena starsi odpoved neprepsala novejsi
+// data — odpovedi nemusi dorazit v tom poradi, v jakem se posilaly.
+function nactiNavrhy() {
+  if (schDotaz) return schDotaz;
+  const cislo = ++schPoradi;
+  schDotaz = volejSkript(SCHVALENI_URL, { action: 'navrhy' })
+    .then(odp => {
+      if (cislo >= schPosledni) {
+        schPosledni = cislo;
+        schKola  = Array.isArray(odp.kola)  ? odp.kola  : [];
+        schJmena = Array.isArray(odp.jmena) ? odp.jmena : [];
+      }
+      return odp;
+    })
+    .finally(() => { schDotaz = null; });
+  return schDotaz;
+}
+
+// Po zapisu nestaci se pripojit k dotazu, ktery uz bezel pred nim —
+// vratil by stav z doby pred zapisem. Pockame, az dobehne, a zeptame
+// se znovu.
+async function nactiNavrhyCerstve() {
+  if (schDotaz) { try { await schDotaz; } catch(e) { /* na vysledku nezalezi */ } }
+  return nactiNavrhy();
+}
+
+// Pruh nad seznamem turnaju. Bezi na pozadi: seznam na nej neceka a kdyz
+// se dotaz nepovede, zustane jen nenapadne tlacitko.
+async function zkontrolujNavrhy() {
+  if (userRole !== 'admin') return;
+  document.getElementById('sch-open').hidden = false;
+  try {
+    await nactiNavrhy();
+  } catch(e) {
+    console.warn('Návrhy výsledků se nepodařilo načíst:', e);
+    return;
+  }
+  const ceka = schKola.filter(k => !k.zapsano);
+  const bar = document.getElementById('sch-bar');
+  if (!ceka.length) { bar.hidden = true; return; }
+  const k = ceka[0];
+  document.getElementById('sch-bar-title').textContent = popisKola(k);
+  document.getElementById('sch-bar-sub').textContent = ceka.length > 1
+    ? `Čeká ${ceka.length} kol` : 'Zkontroluj a zapiš do tabulek';
+  bar.hidden = false;
+}
+
+function popisKola(k) {
+  const cast = [];
+  if (Number.isFinite(k.kolo)) cast.push(k.kolo + '. kolo');
+  if (k.mesic) cast.push(String(k.mesic));
+  return cast.join(', ') || 'Návrh výsledků';
+}
+
+// ── Otevření ──────────────────────────────────────────────────
+
+async function otevriSchvaleni() {
+  if (userRole !== 'admin') return;
+  doSwitchTab('tournaments', document.querySelector('.tab-btn[data-tab="tournaments"]'));
+  showTournamentApprove();
+  document.getElementById('sch-loading').hidden = false;
+  document.getElementById('sch-empty').hidden   = true;
+  document.getElementById('sch-body').hidden    = true;
+  try {
+    await nactiNavrhy();
+  } catch(e) {
+    document.getElementById('sch-loading').hidden = true;
+    ukazPrazdno(e.zprava || popisChyby(e));
+    return;
+  }
+  document.getElementById('sch-loading').hidden = true;
+  vykresliVyber();
+}
+
+function ukazPrazdno(text) {
+  const el = document.getElementById('sch-empty');
+  el.textContent = text;
+  el.hidden = false;
+  document.getElementById('sch-body').hidden = true;
+}
+
+function odejitZeSchvaleni() {
+  if (schBezi && !confirm('Zápis ještě běží. Opravdu odejít?')) return;
+  showTournamentList();
+}
+
+// Adresa admin.html#schvaleni otevre schvalovani rovnou — miri na ni
+// oznameni na mobilu. Organizatorovi se neotevre a dotaz se vubec neposle.
+function zkusHashSchvaleni() {
+  if (location.hash === '#schvaleni' && userRole === 'admin') otevriSchvaleni();
+}
+window.addEventListener('hashchange', zkusHashSchvaleni);
+
+// ── Výběr kola ────────────────────────────────────────────────
+
+function vykresliVyber() {
+  if (!schKola.length) {
+    ukazPrazdno('Zatím tu není žádný návrh výsledků. Objeví se, až server zpracuje nahrané fotky.');
+    return;
+  }
+  naplnVyber();
+  // Predvybrane je nejnovejsi nezapsane kolo, jinak nejnovejsi.
+  // Kola chodi serazena od nejnovejsiho.
+  vyberKolo((schKola.find(k => !k.zapsano) || schKola[0]).soubor);
+}
+
+function naplnVyber() {
+  const sel = document.getElementById('sch-select');
+  sel.innerHTML = '';
+  schKola.forEach(k => {
+    const o = document.createElement('option');
+    o.value = String(k.soubor);
+    o.textContent = popisKola(k) + (k.zapsano ? ' — zapsáno' : '');
+    sel.appendChild(o);
+  });
+  document.getElementById('sch-pick').hidden = schKola.length < 2;
+}
+
+function vyberKolo(soubor) {
+  schSoubor = soubor;
+  document.getElementById('sch-select').value = String(soubor);
+  vykresliNavrh();
+}
+
+function aktualniKolo() {
+  return schKola.find(k => String(k.soubor) === String(schSoubor)) || null;
+}
+
+// ── Vykreslení návrhu ─────────────────────────────────────────
+
+// Vsechny bunky plnime pres textContent, takze se do stranky nedostane
+// zadne HTML z fotek ani od organizatoru.
+function vypisTabulku(kam, hlavicky, radky, cisla) {
+  const box = document.getElementById(kam);
+  box.innerHTML = '';
+  const t = document.createElement('table');
+  t.className = 'sch-table';
+  const hr = t.createTHead().insertRow();
+  hlavicky.forEach((h, i) => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    if (cisla && cisla.includes(i)) th.className = 'num';
+    hr.appendChild(th);
+  });
+  const tb = t.createTBody();
+  radky.forEach(r => {
+    const tr = tb.insertRow();
+    r.forEach((c, i) => {
+      const td = tr.insertCell();
+      td.textContent = c;
+      if (cisla && cisla.includes(i)) td.className = 'num';
+    });
+  });
+  box.appendChild(t);
+}
+
+function vypisSeznam(kam, nadpis, polozky) {
+  const box = document.getElementById(kam);
+  box.innerHTML = '';
+  const seznam = (polozky || []).filter(x => String(x || '').trim());
+  if (!seznam.length) { box.hidden = true; return; }
+  const h = document.createElement('div');
+  h.className = 'sch-box-head';
+  h.textContent = nadpis;
+  box.appendChild(h);
+  const ul = document.createElement('ul');
+  seznam.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); });
+  box.appendChild(ul);
+  box.hidden = false;
+}
+
+const procento = v => Number.isFinite(v)
+  ? v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' %' : '—';
+
+function vykresliNavrh() {
+  const k = aktualniKolo();
+  if (!k) { ukazPrazdno('Tenhle návrh už není k dispozici.'); return; }
+  const n = k.navrh || {};
+  document.getElementById('sch-empty').hidden = true;
+  document.getElementById('sch-body').hidden  = false;
+
+  document.getElementById('sch-title').textContent = popisKola(k);
+  document.getElementById('sch-written').hidden = !k.zapsano;
+
+  vypisSeznam('sch-errs',  'Zapsat zatím nejde', n.chyby);
+  vypisSeznam('sch-warns', 'Zkontroluj',         n.upozorneni);
+
+  const pozn = document.getElementById('sch-note');
+  pozn.innerHTML = '';
+  if (String(n.poznamka || '').trim()) {
+    const h = document.createElement('div');
+    h.className = 'sch-box-head';
+    h.textContent = 'Poznámka od organizátora';
+    const t = document.createElement('div');
+    t.textContent = n.poznamka;
+    pozn.appendChild(h); pozn.appendChild(t);
+    pozn.hidden = false;
+  } else {
+    pozn.hidden = true;
+  }
+
+  const poradi = Array.isArray(n.poradi) ? n.poradi : [];
+  vypisTabulku('sch-standings',
+    ['Místo', 'Hráč', 'Balíček', 'Body', 'Bilance', 'OMW %', 'GW %', 'OGW %'],
+    poradi.map(r => [r.misto ?? '—', r.hrac ?? '', r.balicek ?? '', r.body ?? '—',
+                     r.bilance ?? '', procento(r.omw), procento(r.gw), procento(r.ogw)]),
+    [0, 3, 5, 6, 7]);
+
+  const zapasy = Array.isArray(n.zapasy) ? n.zapasy : [];
+  vypisTabulku('sch-matches',
+    ['Kolo', 'Stůl', 'Hráč 1', 'Výsledek', 'Hráč 2'],
+    zapasy.map(z => [z.kolo ?? '—', z.stul ?? '—', z.hrac1 ?? '',
+                     `${z.vyhry1 ?? '?'} : ${z.vyhry2 ?? '?'}`, z.hrac2 ?? '']),
+    [0, 1, 3]);
+
+  vykresliHrace(n.hraci);
+
+  document.getElementById('sch-article').value = String(n.clanek || '');
+  document.getElementById('sch-copy-done').textContent = '';
+
+  nastavSchStatus('');
+  aktualizujSchvaleni();
+}
+
+// "Kdo to je?" — hraci z fotek, ktere se nepodarilo priradit k poradi.
+// Nabizime nejdriv podobna jmena, pak zbytek seznamu a nakonec noveho
+// hrace. Nic neni predvybrane, aby se nic nepotvrdilo omylem.
+function vykresliHrace(hraci) {
+  const box = document.getElementById('sch-who');
+  const blok = document.getElementById('sch-who-block');
+  box.innerHTML = '';
+  const chybi = (Array.isArray(hraci) ? hraci : []).filter(h => h && h.v_poradi === null);
+  blok.hidden = !chybi.length;
+  if (!chybi.length) return;
+
+  chybi.forEach(h => {
+    const row = document.createElement('div');
+    row.className = 'sch-who-row';
+    const jmeno = document.createElement('span');
+    jmeno.className = 'sch-who-name';
+    jmeno.textContent = h.z_fotky || '(bez jména)';
+    const sel = document.createElement('select');
+    sel.required = true;
+    sel.dataset.zFotky = h.z_fotky || '';
+
+    const prazdna = document.createElement('option');
+    prazdna.value = '';
+    prazdna.textContent = '— vyber hráče —';
+    prazdna.disabled = true;
+    prazdna.selected = true;
+    sel.appendChild(prazdna);
+
+    const podobna = (Array.isArray(h.podobna) ? h.podobna : []).filter(Boolean);
+    const zbytek  = schJmena.filter(j => !podobna.includes(j));
+    const pridej = (text, hodnota) => {
+      const o = document.createElement('option');
+      o.value = hodnota;
+      o.textContent = text;
+      sel.appendChild(o);
+    };
+    podobna.forEach(j => pridej(j + ' — podobné jméno', j));
+    zbytek.forEach(j => pridej(j, j));
+    pridej('Nový hráč', '__novy__');
+
+    sel.addEventListener('change', aktualizujSchvaleni);
+    row.appendChild(jmeno);
+    row.appendChild(sel);
+    box.appendChild(row);
+  });
+}
+
+function sebraneVolby() {
+  const out = {};
+  document.querySelectorAll('#sch-who select').forEach(s => {
+    if (s.value) out[s.dataset.zFotky] = s.value;
+  });
+  return out;
+}
+
+function nastavSchStatus(text, trida) {
+  const el = document.getElementById('sch-status');
+  el.textContent = text;
+  el.className = 'save-status' + (trida ? ' ' + trida : '');
+}
+
+// ── Kdy se smí zapsat ─────────────────────────────────────────
+
+function aktualizujSchvaleni() {
+  const k = aktualniKolo();
+  const btn  = document.getElementById('sch-btn');
+  const proc = document.getElementById('sch-why');
+  if (!k) { btn.disabled = true; proc.textContent = ''; return; }
+
+  const n = k.navrh || {};
+  const chyby   = (n.chyby || []).filter(x => String(x || '').trim()).length;
+  const poradi  = (n.poradi || []).length;
+  const selecty = [...document.querySelectorAll('#sch-who select')];
+  const nevybrano = selecty.filter(s => !s.value).length;
+
+  // Zapsane kolo jde jen prepsat — tlacitko proto nezvyraznujeme.
+  btn.textContent = k.zapsano ? 'Přepsat zapsané kolo' : 'Schválit a zapsat';
+  btn.classList.toggle('btn-sm', !!k.zapsano);
+  btn.classList.toggle('btn-save', !k.zapsano);
+
+  btn.disabled = schBezi || chyby > 0 || poradi === 0 || nevybrano > 0;
+
+  if (schBezi)          proc.textContent = 'Zapisuji do tabulek…';
+  else if (chyby)       proc.textContent = 'Nejdřív je potřeba vyřešit chyby v návrhu.';
+  else if (!poradi)     proc.textContent = 'Návrh neobsahuje pořadí, zapsat ho nejde.';
+  else if (nevybrano)   proc.textContent =
+    `Vyber ještě ${nevybrano} ${nevybrano < 5 ? 'hráče' : 'hráčů'} v „Kdo to je?".`;
+  else if (k.zapsano)   proc.textContent =
+    'Tohle kolo už je zapsané. Přepsáním nahradíš to, co je v tabulkách.';
+  else                  proc.textContent = '';
+}
+
+// ── Zápis ─────────────────────────────────────────────────────
+
+async function schvalitKolo() {
+  const k = aktualniKolo();
+  if (!k || schBezi) return;
+  const prepsat = !!k.zapsano;
+  const otazka = prepsat
+    ? `${popisKola(k)} už je zapsané. Přepsáním nahradíš výsledky, které v tabulkách`
+      + ` už jsou, a změna se hned ukáže na webu. Opravdu přepsat?`
+    : `Zapsat ${popisKola(k)} do tabulek? Výsledky se hned ukážou na webu.`;
+  if (!confirm(otazka)) return;
+
+  schBezi = true;
+  aktualizujSchvaleni();
+  nastavSchStatus('Zapisuji…');
+  try {
+    const odp = await volejSkript(SCHVALENI_URL, {
+      action: 'schvalit', kolo: k.kolo, soubor: k.soubor,
+      volby: sebraneVolby(), prepsat
+    });
+    schBezi = false;
+    await obnovPoZapisu();
+    nastavSchStatus(odp.zprava || '✓ Zapsáno.', 'ok');
+  } catch(e) {
+    schBezi = false;
+    if (e.kod === 'sit') {
+      // Spojeni vypadlo az po odeslani, takze zapis mohl probehnout.
+      // Opakovat ho nesmime — radsi se zeptame, jak to dopadlo.
+      nastavSchStatus('Spojení vypadlo. Zjišťuji, jestli se kolo přesto zapsalo…');
+      const v = await obnovPoZapisu();
+      if (!v.overeno) {
+        nastavSchStatus('Spojení vypadlo a stav se nepodařilo ověřit. Obnov prosím'
+          + ' stránku a zkontroluj, jestli je kolo zapsané.', 'err');
+      } else if (prepsat) {
+        // U prepisovani uz priznak zapsano platil predtim, takze
+        // o vysledku nerika vubec nic. Vic se odsud zjistit neda.
+        nastavSchStatus('Spojení vypadlo. Jestli se přepsání povedlo, se odsud'
+          + ' poznat nedá — zkontroluj prosím tabulku.', 'err');
+      } else if (!v.kolo) {
+        nastavSchStatus('Spojení vypadlo a tohle kolo už v návrzích není —'
+          + ' zkontroluj prosím tabulku.', 'err');
+      } else if (v.kolo.zapsano) {
+        nastavSchStatus('✓ Kolo je zapsané — zápis prošel ještě před výpadkem.', 'ok');
+      } else {
+        nastavSchStatus('Kolo zapsané není. Zkontroluj návrh a zkus to znovu.', 'err');
+      }
+    } else if (e.kod === 'novy-navrh' || e.kod === 'uz-zapsano') {
+      // Navrh se mezitim zmenil. Nacteme ho znovu a necháme spravce
+      // rozhodnout podle toho, co opravdu plati — nic neposilame sami.
+      await obnovPoZapisu();
+      nastavSchStatus(e.zprava || 'Návrh se mezitím změnil — zkontroluj ho prosím znovu.', 'err');
+    } else {
+      nastavSchStatus(e.zprava || popisChyby(e), 'err');
+    }
+  }
+  aktualizujSchvaleni();
+}
+
+// Znovu nacte navrhy a vykresli je. Vraci, jestli se to povedlo, a kolo,
+// ktere bylo na obrazovce (uz s aktualnim priznakem zapsano).
+//
+// Rozlisit "nepodarilo se zjistit" od "neni zapsane" je dulezite: po
+// vypadku spojeni na tom stoji, co se smi rict spravci.
+// Status hlasku nastavuje volajici az potom, protoze vykresleni ji maze.
+async function obnovPoZapisu() {
+  const puvodni = schSoubor;
+  try { await nactiNavrhyCerstve(); }
+  catch(e) {
+    console.warn('Návrhy se nepodařilo obnovit:', e);
+    return { overeno: false, kolo: null };
+  }
+  if (!schKola.length) {
+    ukazPrazdno('Návrh už není k dispozici — nejspíš byl zpracovaný.');
+    return { overeno: true, kolo: null };
+  }
+  naplnVyber();
+  // Zustaneme u kola, ktere spravce resil; kdyz uz neexistuje, padame
+  // na vychozi vyber.
+  const porad = schKola.find(x => String(x.soubor) === String(puvodni));
+  vyberKolo((porad || schKola.find(k => !k.zapsano) || schKola[0]).soubor);
+  return { overeno: true, kolo: porad || null };
+}
+
+// ── Napojení ovládání ─────────────────────────────────────────
+
+document.getElementById('sch-select').addEventListener('change', e => {
+  schSoubor = e.target.value;
+  vykresliNavrh();
+});
+document.getElementById('sch-btn').addEventListener('click', schvalitKolo);
+document.getElementById('sch-bar-btn').addEventListener('click', otevriSchvaleni);
+document.getElementById('sch-open').addEventListener('click', otevriSchvaleni);
+document.getElementById('sch-copy').addEventListener('click', async () => {
+  const ta = document.getElementById('sch-article');
+  const hlaska = document.getElementById('sch-copy-done');
+  try {
+    await navigator.clipboard.writeText(ta.value);
+    hlaska.textContent = '✓ zkopírováno';
+  } catch(e) {
+    // Starsi prohlizec nebo zakazana schranka — aspon text oznacime.
+    ta.removeAttribute('readonly');
+    ta.select();
+    ta.setAttribute('readonly', '');
+    hlaska.textContent = 'Označeno — zkopíruj Ctrl+C';
+  }
+  setTimeout(() => { hlaska.textContent = ''; }, 4000);
+});
 
 // ── Sezóny ────────────────────────────────────────────────────
 // Sezona drzi jen rozsah mesicu a odkazy na tabulky; terminy turnaju,
@@ -4172,6 +4806,7 @@ function switchTab(name, clickedBtn) {
   if (inEditor) { leaveEditor(() => doSwitchTab(name, clickedBtn)); return; }
   // Totez pro rozdelane nahravani fotek vysledku.
   if (!document.getElementById('t-view-results').hidden && !potvrdOdchod()) return;
+  if (schBezi && !confirm('Zápis výsledků ještě běží. Opravdu odejít?')) return;
   doSwitchTab(name, clickedBtn);
 }
 
