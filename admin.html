@@ -527,6 +527,7 @@
       color: var(--text-3); margin-bottom: 10px; display: flex; gap: 10px; align-items: baseline;
     }
     .r-block-count { letter-spacing: 0; text-transform: none; font-weight: 400; }
+    .r-hint { font-size: 0.8rem; color: var(--text-3); margin: -4px 0 12px; max-width: 54ch; }
     #r-note {
       width: 100%; background: var(--bg-2); border: 1px solid var(--border);
       border-radius: var(--radius-sm); color: var(--text-1); padding: 12px 14px;
@@ -995,6 +996,10 @@
 
           <div class="r-block">
             <div class="r-block-head">Balíčky</div>
+            <div class="r-hint">
+              Máš je v Excelu? Zkopíruj oba sloupce, klikni do prvního políčka
+              a dej Ctrl+V — řádky se doplní samy.
+            </div>
             <div class="r-decks" id="r-decks"></div>
             <button class="btn-sm" type="button" id="r-add-deck">+ Přidat řádek</button>
           </div>
@@ -2858,7 +2863,7 @@ async function renderRegistrations(tournamentId, box) {
 //
 // Adresa skriptu neni tajna — skript si u kazdeho pozadavku sam overi,
 // kdo ho posila, podle prilozeneho prihlasovaciho tokenu.
-const PRIJEM_URL = 'https://script.google.com/macros/s/AKfycbygJytX2ZrFpNn2aF_Uky1Fh_Cr21TdN8zCQPXwyMXA-28orXcYSIAnz_Q6xQRZE9VVsQ/exec';
+const PRIJEM_URL = 'https://script.google.com/macros/s/AKfycbyPQ43FSJE8dGRxlwL8FdsDX7oQKT0yHmaXAPQaHhk_q2FGOzhV2vZGFeCFpKginGDI4Q/exec';
 
 // Limity hlida i skript; tady jsou proto, aby organizator nezjistil az
 // po minute nahravani, ze se fotka stejne nevejde.
@@ -3137,9 +3142,64 @@ function radekBalicku(r) {
     <button type="button" class="r-deck-del" title="Smazat řádek">×</button>`;
   row.querySelector('.r-hrac').value    = r.hrac || '';
   row.querySelector('.r-balicek').value = r.balicek || '';
-  row.querySelectorAll('input').forEach(i => i.addEventListener('input', ulozKoncept));
+  row.querySelectorAll('input').forEach(i => {
+    i.addEventListener('input', ulozKoncept);
+    i.addEventListener('paste', e => vlozZTabulky(e, i));
+  });
   row.querySelector('.r-deck-del').addEventListener('click', () => { row.remove(); ulozKoncept(); });
   return row;
+}
+
+// Vlozeni vic radku naraz z tabulky.
+//
+// Excel i Google Sheets davaji do schranky sloupce oddelene tabulatorem
+// a radky novym radkem. Staci tedy kliknout do policka, od ktereho ma
+// vkladani zacit, a dat Ctrl+V — jmena i balicky se rozsypou do radku
+// samy a chybejici radky se doplni. Chova se to jako vlozeni v tabulce:
+// vyplnuje se doprava a dolu od mista, kde stojis.
+//
+// Obycejny text bez tabulatoru a novych radku necháme projit normalne,
+// at se da porad opravit jedno policko.
+function vlozZTabulky(e, input) {
+  const schranka = e.clipboardData || window.clipboardData;
+  const text = schranka ? schranka.getData('text') : '';
+  if (!/[\t\n\r]/.test(text)) return;
+  e.preventDefault();
+
+  const mrizka = text.replace(/\r\n?/g, '\n').split('\n')
+    .map(radek => radek.split('\t'))
+    .filter(bunky => bunky.some(b => b.trim()));
+  if (!mrizka.length) return;
+
+  const box = document.getElementById('r-decks');
+  const puvodni = [...box.querySelectorAll('.r-deck-row')];
+  const zacatek = puvodni.indexOf(input.closest('.r-deck-row'));
+  const sloupec = input.classList.contains('r-balicek') ? 1 : 0;
+
+  let vlozeno = 0, nevejde = 0;
+  mrizka.forEach((bunky, i) => {
+    let row = puvodni[zacatek + i];
+    if (!row) {
+      if (box.querySelectorAll('.r-deck-row').length >= R_MAX_RADKU) { nevejde++; return; }
+      row = radekBalicku({});
+      box.appendChild(row);
+    }
+    bunky.forEach((hodnota, j) => {
+      // Mame jen dva sloupce; co je za nimi, zahodime.
+      const pole = ['.r-hrac', '.r-balicek'][sloupec + j];
+      if (pole) row.querySelector(pole).value = hodnota.trim().slice(0, 60);
+    });
+    vlozeno++;
+  });
+
+  ulozKoncept();
+  nastavStatus(nevejde
+    ? `Vloženo ${vlozeno} řádků, ${nevejde} se nevešlo do limitu ${R_MAX_RADKU}.`
+    : `Vloženo ${vlozeno} ${plRadek(vlozeno)} z tabulky.`, nevejde ? 'err' : 'ok');
+}
+
+function plRadek(n) {
+  return n === 1 ? 'řádek' : (n >= 2 && n <= 4 ? 'řádky' : 'řádků');
 }
 
 function pridejRadekBalicku() {
