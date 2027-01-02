@@ -5,7 +5,7 @@
   <!-- Content-Security-Policy: omezuje, odkud smi stranka nacitat kod a kam
        smi posilat data. frame-ancestors tu chybi zamerne — v <meta> ho
        prohlizec ignoruje a GitHub Pages vlastni hlavicky nastavit neumi. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'self'; object-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://script.google.com https://script.googleusercontent.com https://ntfy.sh; form-action 'none'; base-uri 'self'; object-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -451,7 +451,7 @@
     .t-badges { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
     .t-row-regs { flex-shrink: 0; text-align: right; min-width: 92px; font-size: 0.72rem; color: var(--text-3); }
     .t-row-regs b { font-family: 'Cinzel', serif; font-size: 1rem; color: var(--gold-light); display: block; }
-    .t-row-act { display: flex; gap: 7px; flex-shrink: 0; }
+    .t-row-act { display: flex; gap: 7px; flex-shrink: 0; flex-wrap: wrap; }
     .t-row.past { opacity: 0.75; }
     /* Skupiny turnaju (nadchazejici / archiv) */
     .t-group + .t-group { margin-top: 30px; }
@@ -489,6 +489,9 @@
 
     @media (max-width: 700px) {
       .t-row { flex-wrap: wrap; }
+      /* S "Návrh" navic uz se tlacitka do radky na uzkem displeji
+         nevejdou a rozsirovala by celou stranku. */
+      .t-row-act { flex-shrink: 1; min-width: 0; }
       .t-row-date { border-right: none; text-align: left; width: auto; padding-right: 0; }
       .t-row-regs { text-align: left; }
     }
@@ -520,6 +523,18 @@
     .r-last-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-dim); }
     .r-last-title { font-family: 'Cinzel', serif; font-size: 1.05rem; color: var(--text-1); margin-top: 4px; }
     .r-last-date { font-size: 0.8rem; color: var(--text-3); margin-top: 2px; }
+    /* Stav kola a drobne odkazy pod nim. */
+    .r-last-state { font-size: 0.85rem; color: var(--text-2); margin-top: 8px; }
+    .r-last-state.pozor { color: var(--gold-light); }
+    .r-last-links { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+    .r-last-links button {
+      background: none; border: none; padding: 0; cursor: pointer;
+      font-size: 0.8rem; color: var(--text-3); text-decoration: underline;
+    }
+    .r-last-links button:hover { color: var(--gold); }
+    /* Uzavrene kolo uz nic nepotrebuje, tak at se nehlasi o pozornost. */
+    .r-last.zavrene { border-color: var(--border); }
+    .r-last + .r-last { margin-top: -8px; }
 
     .r-sub { font-size: 0.85rem; color: var(--text-3); margin: -10px 0 22px; }
     .r-block { margin-bottom: 26px; }
@@ -975,22 +990,14 @@
 
       <!-- Pohled 1: seznam -->
       <div id="t-view-list">
-        <!-- Posledni uz zacate kolo. Organizator v herne ho tak nemusi
-             hledat ve sbalenem archivu probehlych turnaju. -->
-        <div class="r-last" id="r-last" hidden></div>
-        <!-- Navrh vysledku ceka na schvaleni. Vidi ho jen spravce. -->
-        <div class="r-last" id="sch-bar" hidden>
-          <div class="r-last-info">
-            <div class="r-last-label">Výsledky ke schválení</div>
-            <div class="r-last-title" id="sch-bar-title"></div>
-            <div class="r-last-date" id="sch-bar-sub"></div>
-          </div>
-          <button class="btn-save" type="button" id="sch-bar-btn">Zkontrolovat</button>
-        </div>
+        <!-- Karty kol, u kterych je neco potreba. Prvni je posledni
+             zacate kolo, pod ni pripadne starsi kolo cekajici na
+             schvaleni. Co presne karta nabizi, se pozna ze stavu —
+             rucne se kolo nezavira. -->
+        <div id="r-last"></div>
         <div class="panel-title panel-title-row">
           Vypsané turnaje
           <span class="t-title-act">
-            <button class="btn-sm only-admin" type="button" id="sch-open">Návrhy výsledků</button>
             <button class="btn-save only-admin" onclick="newTournament()">+ Nový turnaj</button>
           </span>
         </div>
@@ -1553,8 +1560,6 @@ function nastavPodleRole(role) {
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.hidden = organizator && b.dataset.tab !== 'tournaments';
   });
-  // Nenapadne tlacitko na navrhy vidi jen spravce a teprve az se vi role.
-  document.getElementById('sch-open').hidden = organizator;
   if (organizator) {
     // Prispevky ani sekce organizator necte — dotaz by mu pravidla odmitla.
     // Schvalovaci skript se mu taky vubec nevola.
@@ -2791,27 +2796,42 @@ async function loadTournamentList() {
       }));
     }
 
-    vykresliPosledniKolo(rows);
+    vykresliSeznam(rows);
     // Navrhy se ptame az po vykresleni seznamu a nepockame si na ne:
     // dotaz trva i nekolik sekund a seznam na nem nesmi viset.
     zkontrolujNavrhy();
-    if (!rows.length) {
-      list.innerHTML = organizator
-        ? '<div class="posts-empty">Zatím tu není žádné kolo ligy.</div>'
-        : '<div class="posts-empty">Žádné turnaje. Založ první tlačítkem nahoře.</div>';
-      return;
-    }
-
-    // Rozdeleni na nadchazejici a archiv (probehle). Archiv je slozeny
-    // a probehlym turnajum jsou vypnute vsechny akce krome kopirovani.
-    const upcoming = rows.filter(x => !isTournamentPast(x));
-    const past     = rows.filter(x =>  isTournamentPast(x)).reverse();
-    list.innerHTML = '';
-    list.appendChild(tournamentGroup('Nadcházející turnaje', upcoming, false, false));
-    if (past.length) list.appendChild(tournamentGroup('Archiv — proběhlé turnaje', past, true, true));
   } catch(e) {
     list.innerHTML = '<div class="posts-empty">Chyba při načítání.</div>';
     console.error(e);
+  }
+}
+
+// Vykresleni se dela zvlast, protoze se opakuje: jednou hned s daty
+// z Firestore a podruhe, az dorazi stav kol ze schvalovaciho skriptu.
+let cacheTurnaju = null;
+
+function vykresliSeznam(rows) {
+  cacheTurnaju = rows;
+  const list = document.getElementById('t-list');
+  // Rozbaleny archiv at se prekreslenim nezavre pod rukama.
+  const bylOtevreny = !!list.querySelector('details[open]');
+  vykresliPosledniKolo(rows);
+  if (!rows.length) {
+    list.innerHTML = userRole === 'organizer'
+      ? '<div class="posts-empty">Zatím tu není žádné kolo ligy.</div>'
+      : '<div class="posts-empty">Žádné turnaje. Založ první tlačítkem nahoře.</div>';
+    return;
+  }
+  // Rozdeleni na nadchazejici a archiv (probehle). Archiv je slozeny
+  // a probehlym turnajum jsou vypnute vsechny akce krome kopirovani.
+  const upcoming = rows.filter(x => !isTournamentPast(x));
+  const past     = rows.filter(x =>  isTournamentPast(x)).reverse();
+  list.innerHTML = '';
+  list.appendChild(tournamentGroup('Nadcházející turnaje', upcoming, false, false));
+  if (past.length) {
+    const archiv = tournamentGroup('Archiv — proběhlé turnaje', past, true, true);
+    archiv.open = bylOtevreny;
+    list.appendChild(archiv);
   }
 }
 
@@ -2831,25 +2851,181 @@ async function aktivniSezona() {
   return cacheSezon.find(s => s.active) || null;
 }
 
-// Pruh s poslednim uz zacatym kolem. Turnaj se v okamziku zacatku
-// propadne do sbaleneho archivu, a organizator v herne ho tam nema
-// proc hledat.
+// ── Karta posledního kola ─────────────────────────────────────
+// Misto toho, aby karta nabizela "Výsledky" porad dokola, ukazuje, co je
+// u kola prave potreba — a kdyz jsou vysledky zapsane, sama se uzavre.
+// Stav se pozna z dat, rucne se kolo nezavira.
+//
+// Stav zna jen spravce: plyne z odpovedi schvalovaciho skriptu, ktery
+// organizator volat nesmi.
+
+const SCH_NEZNAMY   = 'ceka';   // odpoved jeste nedorazila
+const SCH_ZNAMY     = 'mam';
+const SCH_NEDOSTUPNY = 'chyba'; // dotaz se nepovedl, nebo chybi nova pole
+
+let schStav      = SCH_NEZNAMY;
+let schZapsana   = new Set();   // cisla kol uz zapsanych v tabulkach
+let schZpracovava = new Map();  // cislo kola → kdy se odeslalo ke zpracovani
+
+// Organizator stav nezna, takze by u starych kol videl kartu navzdy.
+const KARTA_DNU = 14;
+
+function navrhKola(cislo) {
+  return schKola.find(k => k.kolo === cislo) || null;
+}
+
+// Prvni stav, ktery sedi, plati. Poradi je dane zadanim: co se prave
+// deje na serveru, ma prednost pred tim, co uz je hotove.
+function stavKola(t) {
+  const c = t.round;
+  const zprac = schZpracovava.get(c);
+  if (zprac !== undefined) return { stav: 'pripravuje', odeslano: zprac };
+  const n = navrhKola(c);
+  if (n && n.ceka_oprava)  return { stav: 'oprava', navrh: n };
+  if (schZapsana.has(c))   return { stav: 'uzavrene', navrh: n };
+  if (n && (n.navrh?.chyby || []).filter(x => String(x || '').trim()).length)
+    return { stav: 'doplnit', navrh: n };
+  if (n)                   return { stav: 'schvalit', navrh: n };
+  return { stav: 'otevrene' };
+}
+
+const KARTA_TEXTY = {
+  pripravuje: { text: 'Fotky jsou odeslané, návrh se připravuje.', tlacitko: null },
+  oprava:     { text: 'Oprava se připravuje.',                     tlacitko: 'Zobrazit návrh' },
+  uzavrene:   { text: '',                                          tlacitko: null },
+  doplnit:    { text: 'Návrh potřebuje doplnit.',                  tlacitko: 'Zkontrolovat' },
+  schvalit:   { text: 'Návrh čeká na schválení.',                  tlacitko: 'Zkontrolovat a schválit' },
+  otevrene:   { text: 'Výsledky ještě nejsou nahrané.',            tlacitko: 'Nahrát výsledky' }
+};
+
+// znamStav rika, jestli se ma karta ridit odpovedi skriptu. Nepouziva se
+// u organizatora, pred prichodem odpovedi, kdyz dotaz selhal, a u kola
+// z jine sezony, nez o ktere skript mluvi.
+function kartaKola(t, popisek, znamStav) {
+  const box = document.createElement('div');
+  box.className = 'r-last';
+  const info = document.createElement('div');
+  info.className = 'r-last-info';
+  const d = t.date?.toDate?.();
+
+  const l = document.createElement('div');
+  l.className = 'r-last-label';
+  l.textContent = popisek;
+  const h = document.createElement('div');
+  h.className = 'r-last-title';
+  h.textContent = t.title || (t.round + '. kolo');
+  const dat = document.createElement('div');
+  dat.className = 'r-last-date';
+  dat.textContent = d ? d.toLocaleDateString('cs-CZ', { day:'numeric', month:'long', year:'numeric' }) : '';
+  info.append(l, h, dat);
+
+  const stav = document.createElement('div');
+  stav.className = 'r-last-state';
+  const odkazy = document.createElement('div');
+  odkazy.className = 'r-last-links';
+  info.append(stav, odkazy);
+  box.appendChild(info);
+
+  const odkaz = (text, akce) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', akce);
+    odkazy.appendChild(b);
+    return b;
+  };
+  const hlavni = text => {
+    const b = document.createElement('button');
+    b.className = 'btn-save';
+    b.type = 'button';
+    b.textContent = text;
+    box.appendChild(b);
+    return b;
+  };
+
+  // Stav neznáme (spravce ceka na odpoved, nebo je dotaz mimo provoz)
+  // a organizator ho nezna nikdy. Hadat, jestli je kolo otevrene nebo
+  // uzavrene, by bylo horsi nez nabidnout to co dosud.
+  if (!znamStav) {
+    if (userRole === 'admin' && schStav === SCH_NEZNAMY) {
+      stav.textContent = 'Zjišťuji stav…';
+    } else {
+      stav.remove();
+      hlavni('Výsledky').addEventListener('click', () => otevriVysledky(t.id));
+    }
+    if (!odkazy.children.length) odkazy.remove();
+    return box;
+  }
+
+  const s = stavKola(t);
+  const popis = KARTA_TEXTY[s.stav];
+  stav.textContent = popis.text;
+
+  if (s.stav === 'pripravuje') {
+    // Obvykle jde o minuty. Po dni uz je na miste rict, ze se nejspis
+    // neco nepovedlo, at spravce necekame donekonecna.
+    const kdy = Date.parse(s.odeslano);
+    if (Number.isFinite(kdy) && Date.now() - kdy > 24 * 3600000) {
+      stav.textContent = 'Návrh se připravuje nezvykle dlouho — nejspíš se něco nepovedlo.';
+      stav.classList.add('pozor');
+    }
+  }
+
+  if (s.stav === 'uzavrene') {
+    box.classList.add('zavrene');
+    stav.remove();
+    const znacka = document.createElement('span');
+    znacka.className = 'status-badge published';
+    znacka.textContent = 'Zapsáno';
+    box.appendChild(znacka);
+  } else if (popis.tlacitko) {
+    const b = hlavni(popis.tlacitko);
+    b.addEventListener('click', s.stav === 'otevrene'
+      ? () => otevriVysledky(t.id)
+      : () => otevriSchvaleni(t.round));
+  }
+
+  // Drobne odkazy: chyba se musi dat opravit i pozdeji.
+  if (s.stav === 'uzavrene') {
+    odkaz('Nahrát znovu', () => {
+      if (confirm('Tohle kolo je už zapsané v tabulkách. Nahrát k němu další fotky?'))
+        otevriVysledky(t.id);
+    });
+    if (s.navrh) odkaz('Zobrazit návrh', () => otevriSchvaleni(t.round));
+  } else if (s.stav !== 'otevrene') {
+    odkaz('Nahrát další fotky', () => otevriVysledky(t.id));
+  }
+  if (!odkazy.children.length) odkazy.remove();
+  return box;
+}
+
 function vykresliPosledniKolo(rows) {
-  if (userRole === 'organizer') document.getElementById('sch-bar').hidden = true;
   const box = document.getElementById('r-last');
+  box.innerHTML = '';
   const kola = rows.filter(x => jeLigoveKolo(x) && isTournamentPast(x));
   const k = kola.length ? kola[kola.length - 1] : null;
-  if (!k) { box.hidden = true; box.innerHTML = ''; return; }
-  const d = k.date?.toDate?.();
-  box.hidden = false;
-  box.innerHTML = `
-    <div class="r-last-info">
-      <div class="r-last-label">Poslední kolo</div>
-      <div class="r-last-title">${escapeHtml(k.title) || k.round + '. kolo'}</div>
-      <div class="r-last-date">${d ? d.toLocaleDateString('cs-CZ', { day:'numeric', month:'long', year:'numeric' }) : ''}</div>
-    </div>
-    <button class="btn-save" type="button">Výsledky</button>`;
-  box.querySelector('button').addEventListener('click', () => otevriVysledky(k.id));
+  if (!k) return;
+
+  // Organizator stav nezna, tak mu kartu nechavame jen chvili po turnaji;
+  // starsi kola nahraje z archivu.
+  if (userRole === 'organizer') {
+    const d = k.date?.toDate?.();
+    if (d && Date.now() - d.getTime() > KARTA_DNU * 86400000) return;
+  }
+  // Stav plati jen pro sezonu, o ktere skript mluvi; u jine by cisla kol
+  // ukazovala na cizi data.
+  const zname = userRole === 'admin' && schStav === SCH_ZNAMY
+                && (!schSezona || k.seasonId === schSezona);
+  box.appendChild(kartaKola(k, 'Poslední kolo', zname));
+
+  // Starsi kolo, ktere jeste ceka na schvaleni, at nezapadne.
+  if (!zname) return;
+  schKola
+    .filter(n => n.kolo !== k.round && !schZapsana.has(n.kolo) && !schZpracovava.has(n.kolo))
+    .forEach(n => {
+      const t = rows.find(x => jeLigoveKolo(x) && x.round === n.kolo && x.seasonId === schSezona);
+      if (t) box.appendChild(kartaKola(t, 'Čeká na schválení', true));
+    });
 }
 
 function isTournamentPast(x) {
@@ -2891,6 +3067,17 @@ function tournamentRow(x, past) {
   const vysledky = kolo
     ? `<button class="btn-sm" ${past ? '' : 'disabled'} onclick="otevriVysledky('${x.id}')">Výsledky</button>`
     : '';
+  // U ligovych kol bezici sezony je videt, jestli uz jsou v tabulkach —
+  // jinak se to z prehledu nepozna. Stav zna jen spravce.
+  const znamStav = userRole === 'admin' && schStav === SCH_ZNAMY
+                   && kolo && (!schSezona || x.seasonId === schSezona);
+  const zapis = znamStav && past
+    ? `<span class="status-badge ${schZapsana.has(x.round) ? 'published' : 'draft'}">${
+        schZapsana.has(x.round) ? 'Zapsáno' : 'Nezapsáno'}</span>`
+    : '';
+  const navrh = znamStav && past && navrhKola(x.round)
+    ? `<button class="btn-sm" onclick="otevriSchvaleni(${x.round})">Návrh</button>`
+    : '';
   const spravce = userRole === 'organizer' ? '' : `
       <button class="btn-sm" ${off} onclick="editTournament('${x.id}')">Upravit</button>
       <button class="btn-sm publish-btn ${x.published ? 'active' : ''}" ${off} onclick="toggleTournament('${x.id}', ${!!x.published})">
@@ -2918,11 +3105,12 @@ function tournamentRow(x, past) {
         <span class="status-badge draft">${kapacita}</span>
         <span class="status-badge draft">${x.showRegistrations ? 'Seznam veřejný' : 'Seznam skrytý'}</span>
         ${past ? '<span class="status-badge draft">Proběhlý</span>' : ''}
+        ${zapis}
       </div>
     </div>
     ${prihlaseni}
     <div class="t-row-act">
-      ${vysledky}${spravce}
+      ${vysledky}${navrh}${spravce}
     </div>
   `;
   return item;
@@ -3299,6 +3487,25 @@ async function volejSkript(url, payload) {
 
 // navic dovoluje prepsat hlasku u kodu, ktery u jine akce znamena neco
 // jineho — treba bez-opravneni u pripominky mluvi o jinem opravneni.
+// Po odeslani kola nebo pripominky ma server zacit pracovat hned, ne az
+// si nekdo vsimne. Posleme proto kratkou zpravu na ntfy.sh, kterou server
+// poslouchá. Adresu rika prijmovy skript v odpovedi — v repozitari neni,
+// protoze kdokoli s ni muze na server zvonit.
+function posliSignal(odp) {
+  const adresa = odp && odp.signal;
+  if (typeof adresa !== 'string' || !adresa.startsWith('https://ntfy.sh/')) return;
+  // Necekame na vysledek: signal je jen popostrceni, a kdyby sluzba
+  // nefungovala, nesmi to zdrzet potvrzeni pro organizatora.
+  // keepalive drzi pozadavek i kdyz stranka mezitim zmizi.
+  // V hlasce neni adresa — repozitar je verejny a konzoli vidi kdokoli.
+  try {
+    fetch(adresa, { method: 'POST', body: 'zmena', mode: 'no-cors', keepalive: true })
+      .catch(() => console.warn('Signál se nepodařilo odeslat.'));
+  } catch(e) {
+    console.warn('Signál se nepodařilo odeslat.');
+  }
+}
+
 function popisChyby(e, navic) {
   const kod = e && (e.kod || e.message);
   if (navic && navic[kod]) return navic[kod];
@@ -3507,16 +3714,17 @@ async function dokoncitKolo() {
   btn.disabled = true;
   nastavStatus('Odesílám…');
   try {
-    await volejSkript(PRIJEM_URL, {
+    posliSignal(await volejSkript(PRIJEM_URL, {
       action: 'done',
       seasonId: rKolo.seasonId,
       round: rKolo.round,
       tournamentId: rKolo.id,
       decks: balicky,
       note: document.getElementById('r-note').value.trim()
-    });
+    }));
     zapomenKoncept();
     nastavStatus('✓ Kolo odesláno. Kdybys měl ještě fotku, přidej ji a odešli znovu.', 'ok');
+    obnovStavKol();   // karta uz neplati; u organizatora se nic nedeje
   } catch(e) {
     console.error('Dokončení se nepovedlo:', e);
     nastavStatus(popisChyby(e), 'err');
@@ -3568,6 +3776,17 @@ function nactiNavrhy() {
         schKola  = Array.isArray(odp.kola)  ? odp.kola  : [];
         schJmena = Array.isArray(odp.jmena) ? odp.jmena : [];
         schSezona = odp.sezona ?? null;
+        // Bez obou novych poli stav neznáme — radsi nez hadat ukazeme
+        // kartu jako dosud.
+        if (Array.isArray(odp.zapsana) && Array.isArray(odp.zpracovava)) {
+          schZapsana = new Set(odp.zapsana.filter(Number.isFinite));
+          schZpracovava = new Map(odp.zpracovava
+            .filter(z => z && Number.isFinite(z.kolo))
+            .map(z => [z.kolo, z.odeslano]));
+          schStav = SCH_ZNAMY;
+        } else {
+          schStav = SCH_NEDOSTUPNY;
+        }
       }
       return odp;
     })
@@ -3583,27 +3802,26 @@ async function nactiNavrhyCerstve() {
   return nactiNavrhy();
 }
 
-// Pruh nad seznamem turnaju. Bezi na pozadi: seznam na nej neceka a kdyz
-// se dotaz nepovede, zustane jen nenapadne tlacitko.
+// Bezi na pozadi: seznam na odpoved neceka, dotaz trva i nekolik sekund.
+// Az dorazi, karta i archiv se prekresli uz se stavem.
 async function zkontrolujNavrhy() {
   if (userRole !== 'admin') return;
-  document.getElementById('sch-open').hidden = false;
   try {
     await nactiNavrhy();
   } catch(e) {
     console.warn('Návrhy výsledků se nepodařilo načíst:', e);
-    return;
+    schStav = SCH_NEDOSTUPNY;
   }
-  const ceka = schKola.filter(k => !k.zapsano);
-  const bar = document.getElementById('sch-bar');
-  if (!ceka.length) { bar.hidden = true; return; }
-  const k = ceka[0];
-  document.getElementById('sch-bar-title').textContent = popisKola(k);
-  document.getElementById('sch-bar-sub').textContent =
-      k.ceka_oprava ? 'Oprava se připravuje'
-    : ceka.length > 1 ? `Čeká ${ceka.length} kol`
-    : 'Zkontroluj a zapiš do tabulek';
-  bar.hidden = false;
+  if (cacheTurnaju) vykresliSeznam(cacheTurnaju);
+}
+
+// Stav se sam nedotazuje, ale po odeslani kola, po pripomince a po zapisu
+// uz neplati — tohle ho obnovi.
+async function obnovStavKol() {
+  if (userRole !== 'admin') return;
+  try { await nactiNavrhyCerstve(); }
+  catch(e) { console.warn('Stav kol se nepodařilo obnovit:', e); schStav = SCH_NEDOSTUPNY; }
+  if (cacheTurnaju) vykresliSeznam(cacheTurnaju);
 }
 
 function popisKola(k) {
@@ -3615,7 +3833,9 @@ function popisKola(k) {
 
 // ── Otevření ──────────────────────────────────────────────────
 
-async function otevriSchvaleni() {
+// cisloKola predvybere konkretni kolo — karty nad seznamem i akce
+// "Návrh" v archivu miri rovnou na to sve.
+async function otevriSchvaleni(cisloKola) {
   if (userRole !== 'admin') return;
   doSwitchTab('tournaments', document.querySelector('.tab-btn[data-tab="tournaments"]'));
   showTournamentApprove();
@@ -3630,7 +3850,7 @@ async function otevriSchvaleni() {
     return;
   }
   document.getElementById('sch-loading').hidden = true;
-  vykresliVyber();
+  vykresliVyber(cisloKola);
 }
 
 function ukazPrazdno(text) {
@@ -3654,15 +3874,16 @@ window.addEventListener('hashchange', zkusHashSchvaleni);
 
 // ── Výběr kola ────────────────────────────────────────────────
 
-function vykresliVyber() {
+function vykresliVyber(cisloKola) {
   if (!schKola.length) {
     ukazPrazdno('Zatím tu není žádný návrh výsledků. Objeví se, až server zpracuje nahrané fotky.');
     return;
   }
   naplnVyber();
-  // Predvybrane je nejnovejsi nezapsane kolo, jinak nejnovejsi.
-  // Kola chodi serazena od nejnovejsiho.
-  vyberKolo((schKola.find(k => !k.zapsano) || schKola[0]).soubor);
+  // Predvybrane je kolo, ze ktereho se sem prislo; jinak nejnovejsi
+  // nezapsane, jinak nejnovejsi. Kola chodi serazena od nejnovejsiho.
+  const chtene = Number.isFinite(cisloKola) ? schKola.find(k => k.kolo === cisloKola) : null;
+  vyberKolo((chtene || schKola.find(k => !k.zapsano) || schKola[0]).soubor);
 }
 
 function naplnVyber() {
@@ -3903,9 +4124,9 @@ async function poslatOpravu() {
   nastavFixStatus('Odesílám…');
   try {
     // Pripominky bere prijmovy skript, ne schvalovaci.
-    await volejSkript(PRIJEM_URL, {
+    posliSignal(await volejSkript(PRIJEM_URL, {
       action: 'oprava', seasonId: schSezona, round: k.kolo, text
-    });
+    }));
     zapomenOpravu(k.soubor);
     ta.value = '';
     schOpravaBezi = false;
@@ -4131,6 +4352,8 @@ async function obnovPoZapisu() {
   const porad = schKola.find(x => String(x.soubor) === String(puvodni))
              || (puvodniKolo !== null && schKola.find(x => x.kolo === puvodniKolo));
   vyberKolo((porad || schKola.find(k => !k.zapsano) || schKola[0]).soubor);
+  // Stav kol se zmenil, takze uz neplati ani karta nad seznamem.
+  if (cacheTurnaju) vykresliSeznam(cacheTurnaju);
   return { overeno: true, kolo: porad || null };
 }
 
@@ -4146,8 +4369,6 @@ document.getElementById('sch-fix-text').addEventListener('input', () => {
   ulozOpravu();
   aktualizujSchvaleni();
 });
-document.getElementById('sch-bar-btn').addEventListener('click', otevriSchvaleni);
-document.getElementById('sch-open').addEventListener('click', otevriSchvaleni);
 document.getElementById('sch-copy').addEventListener('click', async () => {
   const ta = document.getElementById('sch-article');
   const hlaska = document.getElementById('sch-copy-done');
